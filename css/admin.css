@@ -854,8 +854,6 @@ tbody tr:hover { background: var(--bg-canvas); }
 .action-btn:hover { background: var(--border-light); }
 .action-btn.view    { color: var(--text-secondary); }
 .action-btn.edit    { color: var(--text-secondary); }
-.action-btn.whatsapp { color: #25D366; border-color: rgba(37,211,102,0.3); background: rgba(37,211,102,0.08); }
-.action-btn.whatsapp:hover { background: rgba(37,211,102,0.2); }
 .action-btn.payment { color: var(--success); border-color: rgba(43,160,72,0.3); background: rgba(43,160,72,0.08); }
 .action-btn.payment:hover  { background: rgba(43,160,72,0.2); }
 .action-btn.delete  { color: var(--danger);  border-color: rgba(220,38,38,0.3); background: rgba(220,38,38,0.08); }
@@ -963,6 +961,44 @@ tbody tr:hover { background: var(--bg-canvas); }
   display: block;
 }
 
+/* ── Chart Card (used by reports.html) ── */
+/* Alias for .chart-container — same visual style */
+.chart-card {
+  background: var(--bg-white);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-card);
+  padding: var(--space-5);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.chart-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: var(--space-4);
+  gap: var(--space-3);
+}
+
+.chart-title {
+  font-size: var(--font-base);
+  font-weight: 900;
+  color: var(--text-dark);
+  line-height: 1.2;
+}
+
+.chart-subtitle {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.chart-svg-container {
+  width: 100%;
+  overflow: hidden;
+}
+
 /* ── Empty State ── */
 .empty-state {
   display: flex;
@@ -998,47 +1034,6 @@ tbody tr:hover { background: var(--bg-canvas); }
   font-size: var(--font-sm);
   color: var(--text-muted);
   max-width: 360px;
-}
-
-/* ── WhatsApp Component ── */
-.whatsapp-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  background: var(--bg-canvas);
-  border-radius: var(--radius-card);
-  border: 1px solid var(--border-light);
-  margin-bottom: var(--space-4);
-}
-
-.whatsapp-icon {
-  width: 38px;
-  height: 38px;
-  background: #25D366;
-  color: #fff;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 900;
-  font-size: 16px;
-  flex-shrink: 0;
-}
-
-.whatsapp-preview {
-  background: #ECF8E8;
-  border: 1px solid rgba(37,211,102,0.2);
-  border-radius: var(--radius-card);
-  padding: var(--space-4);
-  font-size: var(--font-sm);
-  color: var(--text-dark);
-  line-height: 1.6;
-  white-space: pre-wrap;
-  word-break: break-word;
-  margin-bottom: var(--space-4);
-  max-height: 200px;
-  overflow-y: auto;
 }
 
 /* ── Button System ── */
@@ -1520,13 +1515,7 @@ tbody tr:hover { background: var(--bg-canvas); }
   font-weight: 600;
 }
 
-/* ── Attendance Stats ── */
-.attendance-stats {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-4);
-  margin-bottom: var(--space-6);
-}
+
 
 /* ── Settings ── */
 .settings-grid {
@@ -1908,4 +1897,456 @@ tbody tr:hover { background: var(--bg-canvas); }
 .lightbox-prev { left: var(--space-5); }
 .lightbox-next { right: var(--space-5); }
 .lightbox-prev:hover, .lightbox-next:hover { background: rgba(255,255,255,0.3); }
+
+/* ── Missing variables alias ── */
+:root {
+  --accent: var(--lime-dark);
+  --bg-input: var(--bg-canvas);
+  --radius: var(--radius-btn);
+}
+
+
+
+/* ── Member Profile Tabs ── */
+.profile-tab {
+  padding: 8px 18px;
+  font-size: var(--font-xs);
+  font-weight: 800;
+  color: var(--text-secondary);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  border: 1px solid var(--border-light);
+  background: var(--bg-canvas);
+  transition: var(--transition-fast);
+  white-space: nowrap;
+}
+
+.profile-tab:hover {
+  background: var(--border-light);
+  color: var(--text-dark);
+}
+
+.profile-tab.active {
+  background: var(--lime-primary);
+  color: var(--bg-dark);
+  border-color: var(--lime-primary);
+}
+
+.profile-tab-content {
+  display: none;
+}
+
+.profile-tab-content.active {
+  display: block;
+}
+
+/* ── Edit Member Form (inline) ── */
+.edit-form-section {
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-card);
+  padding: var(--space-5);
+  margin-bottom: var(--space-4);
+}
+
+/* ── Stat number highlight in member profile ── */
+.stat-highlight {
+  font-size: var(--font-2xl);
+  font-weight: 900;
+  color: var(--text-dark);
+  letter-spacing: -0.02em;
+}
+
+/* ── Payment history table inside profile tab ── */
+.tab-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.tab-table th {
+  background: var(--bg-canvas);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.tab-table td {
+  padding: 10px 12px;
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-light);
+}
+
+.tab-table tbody tr:last-child td { border-bottom: none; }
+.tab-table tbody tr:hover { background: var(--bg-canvas); }
+
+
+
+/* ── Inline empty state (inside tab content) ── */
+.empty-state-inline {
+  padding: var(--space-8) var(--space-6);
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+}
+
+/* ── MEMBERSHIP PLANS & PRICING REDESIGN (SENIOR UI/UX) ── */
+.plan-cards-container {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--space-5);
+  margin-bottom: var(--space-8);
+}
+
+.plan-card-pro {
+  background: var(--bg-white, #ffffff);
+  border: 1px solid var(--border-light, #E2E8F0);
+  border-radius: 16px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.plan-card-pro:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.08);
+  border-color: #CBD5E1;
+}
+
+.plan-card-pro.featured {
+  border: 2px solid var(--accent, #C8F536);
+  box-shadow: 0 8px 24px rgba(200, 245, 54, 0.15);
+}
+
+.plan-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+  min-height: 28px;
+}
+
+.plan-duration-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--text-dark, #1E293B);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 20px;
+  letter-spacing: 0.3px;
+}
+
+.plan-popular-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--accent, #C8F536);
+  color: #111827;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 20px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+}
+
+.plan-card-title {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--text-dark, #0F172A);
+  margin: 0 0 12px 0;
+  line-height: 1.3;
+}
+
+.plan-price-box {
+  background: #F8FAFC;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  border: 1px solid #F1F5F9;
+}
+
+.plan-price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.plan-currency {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-dark, #0F172A);
+}
+
+.plan-amount {
+  font-size: 28px;
+  font-weight: 900;
+  color: var(--text-dark, #0F172A);
+  letter-spacing: -0.02em;
+  font-family: var(--font-heading, inherit);
+}
+
+.plan-period {
+  font-size: 12px;
+  color: var(--text-muted, #64748B);
+  font-weight: 600;
+  margin-left: 2px;
+}
+
+.plan-effective-rate {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #15803D;
+  background: #DCFCE7;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.plan-benefits-label {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--text-muted, #94A3B8);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 10px;
+}
+
+.plan-benefits-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 18px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plan-benefit-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary, #475569);
+  line-height: 1.4;
+}
+
+.plan-benefit-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  background: #DCFCE7;
+  color: #16A34A;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 800;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.plan-actions-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-light, #F1F5F9);
+}
+
+.plan-btn-edit {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--bg-white, #ffffff);
+  border: 1px solid var(--border-light, #CBD5E1);
+  color: var(--text-dark, #0F172A);
+  padding: 9px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.plan-btn-edit:hover {
+  background: #F8FAFC;
+  border-color: #94A3B8;
+  color: #0F172A;
+}
+
+.plan-btn-delete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  background: #FEF2F2;
+  border: 1px solid #FEE2E2;
+  color: #DC2626;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.plan-btn-delete:hover {
+  background: #FEE2E2;
+  color: #B91C1C;
+  border-color: #FCA5A5;
+}
+
+.plan-price-preview-calc {
+  background: #F0FDF4;
+  border: 1px solid #BBF7D0;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 12px;
+  color: #166534;
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+/* ── PRINT MEDIA OPTIMIZATION (HIGH PERFORMANCE, ZERO POPUP BLOCKER) ── */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* Hide entire dashboard shell during print */
+  .sidebar,
+  .admin-topbar,
+  .mini-stats-grid,
+  .data-table-wrapper,
+  .table-pagination,
+  .modal-header,
+  .modal-footer,
+  .modal-close,
+  .sidebar-overlay,
+  header,
+  aside,
+  nav,
+  button {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* Reset modal positioning to print cleanly on standard paper */
+  .modal-backdrop {
+    position: static !important;
+    background: transparent !important;
+    padding: 0 !important;
+    display: block !important;
+    opacity: 1 !important;
+  }
+
+  .modal {
+    box-shadow: none !important;
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 auto !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    transform: none !important;
+  }
+
+  .modal-body {
+    padding: 0 !important;
+  }
+
+  /* Receipt container styling for crisp physical prints */
+  #printable-receipt,
+  .receipt-preview {
+    display: block !important;
+    visibility: visible !important;
+    position: relative !important;
+    max-width: 650px !important;
+    width: 100% !important;
+    margin: 20px auto !important;
+    padding: 32px !important;
+    border: 2px solid #000000 !important;
+    border-radius: 8px !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .receipt-header {
+    border-bottom: 2px solid #000000 !important;
+    padding-bottom: 16px !important;
+  }
+
+  .receipt-gym-name {
+    font-size: 26px !important;
+    color: #000000 !important;
+  }
+
+  .receipt-gym-sub {
+    font-size: 13px !important;
+    color: #333333 !important;
+  }
+
+  .receipt-number {
+    background: #f1f5f9 !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .receipt-field {
+    border-bottom: 1px dashed #cccccc !important;
+    padding: 8px 0 !important;
+    font-size: 14px !important;
+  }
+
+  .receipt-total {
+    background: #000000 !important;
+    color: #ffffff !important;
+    border-radius: 6px !important;
+    padding: 16px !important;
+    margin-top: 20px !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .receipt-total-label,
+  .receipt-total-value {
+    color: #ffffff !important;
+  }
+
+  .receipt-total-value {
+    font-size: 28px !important;
+  }
+
+  .receipt-footer-text {
+    border-top: 1px solid #000000 !important;
+    color: #555555 !important;
+    font-size: 12px !important;
+  }
+}
 

@@ -27,13 +27,12 @@
     </div>
 
     <h1 class="login-title">Admin Login</h1>
-    <p class="login-subtitle">Sign in to access the J3 Fitness Studio admin portal.</p>
+    <p class="login-subtitle">Sign in with your staff or administrator credentials.</p>
 
-    <div class="login-demo-info" role="note" aria-label="Demo credentials">
-      <strong>⚠️ DEMO MODE — Frontend Prototype</strong><br>
-      Username: <strong>admin</strong> &nbsp;|&nbsp; Password: <strong>demo123</strong><br>
-      <span style="font-size: 10px; margin-top: 4px; display: block; color: var(--text-muted);">
-        Not secure — replace with backend authentication in Phase 2.
+    <div class="login-demo-info" role="note" aria-label="Security info">
+      🔒 <strong>Secure Backend Authentication Active</strong><br>
+      <span style="font-size: 11px; margin-top: 4px; display: block; color: var(--text-secondary);">
+        Protected by bcrypt password hashing and HTTP-only session cookies.
       </span>
     </div>
 
@@ -83,15 +82,8 @@
         <span class="form-error" id="password-error" role="alert"></span>
       </div>
 
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-6);">
-        <label style="display: flex; align-items: center; gap: var(--space-2); cursor: pointer; font-size: var(--font-sm); color: var(--text-secondary);">
-          <input type="checkbox" id="remember" name="remember" style="width: 16px; height: 16px; accent-color: var(--accent);">
-          Remember me
-        </label>
-      </div>
-
-      <div id="login-error" role="alert" aria-live="polite" style="display:none; background: var(--danger-subtle); border: 1px solid rgba(239,68,68,0.3); border-radius: var(--radius); padding: var(--space-3) var(--space-4); margin-bottom: var(--space-5); font-size: var(--font-sm); color: var(--danger);">
-        Invalid username or password. (Demo: admin / demo123)
+      <div id="login-error" role="alert" aria-live="polite" style="display:none; background: var(--danger-subtle, rgba(239,68,68,0.1)); border: 1px solid rgba(239,68,68,0.3); border-radius: var(--radius); padding: var(--space-3) var(--space-4); margin-bottom: var(--space-5); font-size: var(--font-sm); color: var(--danger);">
+        Invalid username or password.
       </div>
 
       <button type="submit" id="login-btn" class="btn btn-primary w-full btn-lg" style="width: 100%;">
@@ -107,12 +99,14 @@
   </div>
 </div>
 
+<script src="../js/db.js"></script>
 <script src="../js/data.js"></script>
 <script src="../js/main.js"></script>
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-  // Redirect if already authenticated
-  if (isAuthenticated()) {
+document.addEventListener('DOMContentLoaded', async function() {
+  // Check if session is already active
+  const currentUser = await checkAuthSession();
+  if (currentUser) {
     window.location.href = 'dashboard.html';
     return;
   }
@@ -124,20 +118,19 @@ document.addEventListener('DOMContentLoaded', function() {
   const passwordEl = document.getElementById('password');
 
   // Toggle password visibility
-  togglePwd.addEventListener('click', function() {
+  togglePwd?.addEventListener('click', function() {
     const isText = passwordEl.type === 'text';
     passwordEl.type = isText ? 'password' : 'text';
     this.textContent = isText ? '👁' : '🙈';
   });
 
-  form.addEventListener('submit', function(e) {
+  form.addEventListener('submit', async function(e) {
     e.preventDefault();
     loginError.style.display = 'none';
 
     const username = document.getElementById('username').value.trim();
     const password = passwordEl.value;
 
-    // Validate
     let valid = true;
     if (!username) {
       document.getElementById('username-error').textContent = 'Username is required.';
@@ -153,19 +146,35 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     if (!valid) return;
 
-    // Simulate loading
-    loginBtn.textContent = 'Signing in...';
+    loginBtn.textContent = 'Authenticating…';
     loginBtn.disabled = true;
 
-    setTimeout(function() {
-      if (loginDemo(username, password)) {
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ username, password })
+      });
+
+      const data = await res.json();
+
+      if (res.ok && data.success && data.user) {
+        sessionStorage.setItem('gym_admin_user', JSON.stringify(data.user));
+        loginBtn.textContent = 'Redirecting…';
         window.location.href = 'dashboard.html';
       } else {
+        loginError.textContent = data.error || 'Authentication failed. Please verify credentials.';
         loginError.style.display = 'block';
         loginBtn.textContent = 'Sign In to Dashboard';
         loginBtn.disabled = false;
       }
-    }, 800);
+    } catch (err) {
+      loginError.textContent = 'Unable to reach authentication server. Please check connection.';
+      loginError.style.display = 'block';
+      loginBtn.textContent = 'Sign In to Dashboard';
+      loginBtn.disabled = false;
+    }
   });
 });
 </script>

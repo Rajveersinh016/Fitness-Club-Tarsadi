@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Membership Plans & Pricing | J3 Fitness Studio Admin</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/admin.css">
+  <link rel="stylesheet" href="../css/responsive.css">
+  <style id="auth-shield">body { display: none !important; }</style>
+  <script>
+    if (window.location.protocol === 'file:') {
+      document.documentElement.innerHTML = '<body style="background:#0E100F;color:#EF4444;font-family:sans-serif;padding:40px;text-align:center;"><h2>Direct file:// protocol access is blocked for security.</h2><p style="color:#A1A1AA;">Please run the backend server and open <a href="http://localhost:5000/admin/login.html" style="color:#C8F536;">http://localhost:5000/admin/login.html</a></p></body>';
+      window.stop();
+    }
+  </script>
+</head>
+<body class="admin-body">
+
+<aside class="sidebar" id="sidebar" role="navigation" aria-label="Admin sidebar">
+  <div class="sidebar-header">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon">G</div>
+      <div>
+        <div class="sidebar-logo-text">J3 FITNESS STUDIO</div>
+        <div class="sidebar-logo-sub">Admin Panel</div>
+      </div>
+    </div>
+    <button class="sidebar-close" id="sidebar-close" aria-label="Close sidebar">✕</button>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="sidebar-section-label">MAIN</div>
+    <a href="dashboard.html"  class="sidebar-item" id="nav-dashboard">Dashboard</a>
+
+    <div class="sidebar-section-label">MEMBERS</div>
+    <a href="members.html"    class="sidebar-item" id="nav-members">Members</a>
+    <a href="plans.html"      class="sidebar-item active" id="nav-plans">Plans & Pricing</a>
+
+    <div class="sidebar-section-label">FINANCE</div>
+    <a href="fees.html"       class="sidebar-item" id="nav-fees">Fees & Pending</a>
+    <a href="payments.html"   class="sidebar-item" id="nav-payments">Payments</a>
+    <a href="receipts.html"   class="sidebar-item" id="nav-receipts">Receipts</a>
+
+    <div class="sidebar-section-label">REPORTING</div>
+    <a href="reports.html"    class="sidebar-item" id="nav-reports">Monthly Reports</a>
+
+    <div class="sidebar-section-label">COMMUNICATION</div>
+    <a href="inquiries.html"  class="sidebar-item" id="nav-inquiries">Inquiries</a>
+
+    <div class="sidebar-section-label">SYSTEM</div>
+    <a href="settings.html"   class="sidebar-item" id="nav-settings">Settings</a>
+    <a href="../index.html"   class="sidebar-item" target="_blank">View Website</a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="admin-profile">
+      <div class="admin-avatar" aria-hidden="true">AD</div>
+      <div class="admin-profile-info">
+        <div class="admin-profile-name">Admin</div>
+        <div class="admin-profile-role">Super Admin</div>
+      </div>
+    </div>
+    <button class="sidebar-item" data-logout style="color: var(--danger);">
+      Logout
+    </button>
+  </div>
+</aside>
+<div class="sidebar-overlay" id="sidebar-overlay" aria-hidden="true"></div>
+
+<div class="admin-main">
+  <header class="admin-topbar" role="banner">
+    <div class="topbar-left">
+      <button class="topbar-menu-btn" id="topbar-menu-btn" aria-label="Open sidebar">☰</button>
+      <div>
+        <h1 class="topbar-title" style="margin:0; font-size:var(--font-lg);">Membership Plans & Pricing</h1>
+        <div class="topbar-subtitle">Manage membership packages, durations, and fee structures</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-primary btn-sm" data-modal-open="add-plan-modal" id="add-plan-top-btn">
+        ➕ Add New Plan
+      </button>
+    </div>
+  </header>
+
+  <main class="admin-content">
+    <!-- Pricing Summary Mini Stats -->
+    <div class="mini-stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-bottom: var(--space-6);">
+      <div class="mini-stat">
+        <div class="mini-stat-value" id="stat-total-plans" style="color: var(--text-dark);">—</div>
+        <div class="mini-stat-label">Active Packages</div>
+      </div>
+      <div class="mini-stat">
+        <div class="mini-stat-value" id="stat-min-price" style="color: var(--success);">—</div>
+        <div class="mini-stat-label">Starting / Entry Cost</div>
+      </div>
+      <div class="mini-stat">
+        <div class="mini-stat-value" id="stat-max-price" style="color: var(--accent);">—</div>
+        <div class="mini-stat-label">Top Tier Package</div>
+      </div>
+      <div class="mini-stat">
+        <div class="mini-stat-value" id="stat-avg-price" style="color: var(--text-dark);">—</div>
+        <div class="mini-stat-label">Average Package Value</div>
+      </div>
+      <div class="mini-stat">
+        <div class="mini-stat-value" id="stat-enrolled-count" style="color: var(--accent-text, #1E293B);">—</div>
+        <div class="mini-stat-label">Members Enrolled</div>
+      </div>
+    </div>
+
+    <!-- Active Plans Cards Grid -->
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-4);">
+      <div>
+        <h2 style="font-size:var(--font-md); font-weight:800; margin:0; color:var(--text-dark);">Package Overview & Pricing Tiers</h2>
+        <div style="font-size:var(--font-xs); color:var(--text-muted); margin-top:2px;">Each plan defines the fee, duration, and benefits applied when registering gym members.</div>
+      </div>
+      <div style="font-size:var(--font-xs); font-weight:700; color:var(--text-muted); background:rgba(0,0,0,0.04); padding:4px 10px; border-radius:20px;" id="plans-count-badge">
+        4 Active Plans
+      </div>
+    </div>
+
+    <div id="plans-cards-grid" class="plan-cards-container">
+      <div class="card" style="padding:var(--space-6); text-align:center; grid-column:1/-1;">
+        <span style="font-size:24px;">⏳</span>
+        <p style="margin-top:8px; font-size:var(--font-sm); color:var(--text-muted);">Loading packages…</p>
+      </div>
+    </div>
+
+    <!-- Plans Detailed Table -->
+    <div class="data-table-wrapper">
+      <div class="data-table-header">
+        <div class="data-table-title">All Membership Packages</div>
+        <div class="data-table-actions">
+          <div class="card" style="background:var(--success-subtle); border:none; padding:4px 12px; font-size:11px; font-weight:700; color:var(--success);">
+            ✓ Synced with Google Sheets
+          </div>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>Plan ID</th>
+              <th>Package Name</th>
+              <th>Duration</th>
+              <th>Total Cost</th>
+              <th>Effective Rate</th>
+              <th>Features / Amenities</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="plans-tbody">
+            <tr><td colspan="7"><div class="empty-state"><h3>Loading plans…</h3></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Add Plan Modal -->
+<div class="modal-backdrop" id="add-plan-modal" role="dialog" aria-modal="true" aria-labelledby="add-plan-title">
+  <div class="modal modal-md">
+    <div class="modal-header">
+      <h2 class="modal-title" id="add-plan-title">➕ Add New Membership Plan</h2>
+      <button class="modal-close" data-modal-close aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="add-plan-form" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="plan-add-name">Plan Name <span class="required">*</span></label>
+          <input type="text" id="plan-add-name" class="form-input" placeholder="e.g. Couples Annual Plan, Student 3-Month" required>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="plan-add-duration">Duration (Months) <span class="required">*</span></label>
+            <select id="plan-add-duration" class="form-select" required>
+              <option value="1">1 Month (Monthly)</option>
+              <option value="2">2 Months</option>
+              <option value="3" selected>3 Months (Quarterly)</option>
+              <option value="4">4 Months</option>
+              <option value="6">6 Months (Half-Yearly)</option>
+              <option value="12">12 Months (1 Year)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="plan-add-price">Package Cost (₹) <span class="required">*</span></label>
+            <input type="number" id="plan-add-price" class="form-input" placeholder="e.g. 4000" min="0" required>
+          </div>
+        </div>
+
+        <div id="add-plan-calc-preview" class="plan-price-preview-calc" style="display:none;"></div>
+
+        <div class="form-group">
+          <label class="form-label" for="plan-add-features">Included Features / Benefits (One per line)</label>
+          <textarea id="plan-add-features" class="form-textarea" placeholder="Full Gym Access&#10;Strength & Cardio Equipment&#10;Locker Room Access" style="min-height:90px;"></textarea>
+        </div>
+
+        <div class="card" style="background:var(--warning-subtle); border-color:rgba(245,158,11,0.3); padding:var(--space-3); font-size:var(--font-xs); color:var(--text-secondary);">
+          💾 <strong>Database Sync:</strong> This plan will be written to the Google Sheets <code>Memberships</code> worksheet and immediately available when registering members.
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary btn-sm" data-modal-close>Cancel</button>
+      <button class="btn btn-primary btn-sm" id="submit-add-plan-btn" type="submit" form="add-plan-form">
+        Create Plan
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Plan Modal -->
+<div class="modal-backdrop" id="edit-plan-modal" role="dialog" aria-modal="true" aria-labelledby="edit-plan-title">
+  <div class="modal modal-md">
+    <div class="modal-header">
+      <h2 class="modal-title" id="edit-plan-title">✏️ Edit Membership Plan & Price</h2>
+      <button class="modal-close" data-modal-close aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="edit-plan-form" novalidate>
+        <input type="hidden" id="plan-edit-id">
+        <div class="form-group">
+          <label class="form-label" for="plan-edit-name">Plan Name <span class="required">*</span></label>
+          <input type="text" id="plan-edit-name" class="form-input" required>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="plan-edit-duration">Duration (Months) <span class="required">*</span></label>
+            <select id="plan-edit-duration" class="form-select" required>
+              <option value="1">1 Month (Monthly)</option>
+              <option value="2">2 Months</option>
+              <option value="3">3 Months (Quarterly)</option>
+              <option value="4">4 Months</option>
+              <option value="6">6 Months (Half-Yearly)</option>
+              <option value="12">12 Months (1 Year)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="plan-edit-price">Package Cost (₹) <span class="required">*</span></label>
+            <input type="number" id="plan-edit-price" class="form-input" min="0" required>
+          </div>
+        </div>
+
+        <div id="edit-plan-calc-preview" class="plan-price-preview-calc" style="display:none;"></div>
+
+        <div class="form-group">
+          <label class="form-label" for="plan-edit-features">Included Features / Benefits (One per line)</label>
+          <textarea id="plan-edit-features" class="form-textarea" style="min-height:90px;"></textarea>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary btn-sm" data-modal-close>Cancel</button>
+      <button class="btn btn-primary btn-sm" id="submit-edit-plan-btn" type="submit" form="edit-plan-form">
+        Save Changes
+      </button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/db.js"></script>
+<script src="../js/data.js"></script>
+<script src="../js/main.js"></script>
+<script src="../js/admin.js"></script>
+<script src="../js/plans.js"></script>
+</body>
+</html>

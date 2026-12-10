@@ -3,6 +3,20 @@
  */
 'use strict';
 
+/**
+ * Universal HTML entity escaping function to defeat Stored & Reflected XSS.
+ */
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+if (typeof window !== 'undefined') window.escapeHtml = escapeHtml;
+
 /* ============================================================
    TOAST NOTIFICATION SYSTEM
    ============================================================ */
@@ -273,25 +287,32 @@ window.showBiometricModal = function() {
   });
 };
 
-window.sendWhatsAppReminder = function(memberName, amount, phone) {
-  const cleanPhone = String(phone || '').replace(/\D/g, '') || '919876543210';
-  const msg = encodeURIComponent(`Hello ${memberName},\n\nYour gym membership fee of ₹${amount} is currently pending.\n\nPlease complete your payment at your earliest convenience.\n\nThank you.\n\n— J3 Fitness Studio`);
-  window.open(`https://wa.me/${cleanPhone}?text=${msg}`, '_blank');
-  window.showToast({
-    type: 'info',
-    title: 'WhatsApp Link Generated',
-    message: 'WhatsApp reminder link generated.'
-  });
-};
+// WhatsApp removed — communication via Email and SMS only.
 
-window.sendEmailNotice = function(email, subject, body) {
-  const mailtoUrl = `mailto:${email || ''}?subject=${encodeURIComponent(subject || 'Receipt — J3 Fitness Studio')}&body=${encodeURIComponent(body || 'Thank you for your payment.')}`;
-  window.open(mailtoUrl, '_blank');
-  window.showToast({
-    type: 'info',
-    title: 'Email Client Opened',
-    message: 'Email client opened.'
-  });
+
+window.sendEmailNotice = async function(email, subject, body) {
+  if (!window.EmailClient) {
+    if (window.showToast) window.showToast('Email client not loaded.', 'danger', 'Error');
+    return;
+  }
+  if (window.showToast) window.showToast('Sending email...', 'info', 'Sending');
+  try {
+    const result = await window.EmailClient.send({
+      to: email,
+      subject: subject || 'Notice — J3 Fitness Studio',
+      text: body || 'Thank you for your business.',
+      html: '<p>' + (body || 'Thank you for your business.').replace(/\n/g, '<br>') + '</p>',
+      reminderType: 'CUSTOM'
+    });
+    if (result && result.success) {
+      if (window.showToast) window.showToast('Email sent to ' + email, 'success', 'Email Sent');
+    } else {
+      const msg = (result && result.errorMessage) || (result && result.message) || 'Email failed.';
+      if (window.showToast) window.showToast(msg, 'danger', 'Email Failed');
+    }
+  } catch (err) {
+    if (window.showToast) window.showToast('Network error: ' + err.message, 'danger', 'Error');
+  }
 };
 
 /* ============================================================

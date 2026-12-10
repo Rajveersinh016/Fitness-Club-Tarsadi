@@ -8,6 +8,13 @@
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/admin.css">
   <link rel="stylesheet" href="../css/responsive.css">
+  <style id="auth-shield">body { display: none !important; }</style>
+  <script>
+    if (window.location.protocol === 'file:') {
+      document.documentElement.innerHTML = '<body style="background:#0E100F;color:#EF4444;font-family:sans-serif;padding:40px;text-align:center;"><h2>Direct file:// protocol access is blocked for security.</h2><p style="color:#A1A1AA;">Please run the backend server and open <a href="http://localhost:5000/admin/login.html" style="color:#C8F536;">http://localhost:5000/admin/login.html</a></p></body>';
+      window.stop();
+    }
+  </script>
 </head>
 <body class="admin-body">
 
@@ -28,7 +35,7 @@
 
     <div class="sidebar-section-label">MEMBERS</div>
     <a href="members.html"    class="sidebar-item" id="nav-members">Members</a>
-    <a href="attendance.html" class="sidebar-item" id="nav-attendance">Attendance</a>
+    <a href="plans.html"      class="sidebar-item" id="nav-plans">Plans & Pricing</a>
 
     <div class="sidebar-section-label">FINANCE</div>
     <a href="fees.html"       class="sidebar-item active" id="nav-fees">Fees & Pending</a>
@@ -50,7 +57,7 @@
       <div class="admin-avatar" aria-hidden="true">AD</div>
       <div class="admin-profile-info">
         <div class="admin-profile-name">Admin</div>
-        <div class="admin-profile-role">Gym Manager</div>
+        <div class="admin-profile-role">Staff</div>
       </div>
     </div>
     <button class="sidebar-item" data-logout style="color: var(--danger);">
@@ -64,19 +71,16 @@
   <header class="admin-topbar" role="banner">
     <div class="topbar-left">
       <button class="topbar-menu-btn" id="topbar-menu-btn" aria-label="Open sidebar">☰</button>
-      <div><div class="topbar-title">Fees & Pending</div><div class="topbar-subtitle">Track outstanding and overdue fees</div></div>
-    </div>
-    <div class="topbar-right">
-      <div class="demo-badge" role="status"><span class="demo-dot" aria-hidden="true"></span>DEMO MODE</div>
+      <div><div class="topbar-title">Fees & Pending</div><div class="topbar-subtitle">Track outstanding and overdue membership balances</div></div>
     </div>
   </header>
 
   <main class="admin-content">
     <!-- Summary Stats -->
     <div class="fee-summary" id="fee-summary">
-      <div class="mini-stat"><div class="mini-stat-value" id="fee-total-pending" style="color:var(--warning);">—</div><div class="mini-stat-label">Total Pending Amount</div></div>
-      <div class="mini-stat"><div class="mini-stat-value" id="fee-overdue-count" style="color:var(--danger);">—</div><div class="mini-stat-label">Overdue Count</div></div>
-      <div class="mini-stat"><div class="mini-stat-value" id="fee-pending-count" style="color:var(--info);">—</div><div class="mini-stat-label">Pending Count</div></div>
+      <div class="mini-stat"><div class="mini-stat-value" id="fee-total-pending" style="color:var(--warning);">—</div><div class="mini-stat-label">Total Outstanding Dues</div></div>
+      <div class="mini-stat"><div class="mini-stat-value" id="fee-overdue-count" style="color:var(--danger);">—</div><div class="mini-stat-label">Overdue Members</div></div>
+      <div class="mini-stat"><div class="mini-stat-value" id="fee-pending-count" style="color:var(--info);">—</div><div class="mini-stat-label">Pending / Partial</div></div>
       <div class="mini-stat"><div class="mini-stat-value" id="fee-collected" style="color:var(--success);">—</div><div class="mini-stat-label">Collected (All Time)</div></div>
     </div>
 
@@ -86,8 +90,9 @@
         <div class="data-table-title">Pending & Overdue Fees</div>
         <div class="data-table-actions">
           <select id="fee-filter" class="table-filter" aria-label="Filter">
-            <option value="all">All (Pending + Overdue)</option>
+            <option value="all">All (Pending + Partial + Overdue)</option>
             <option value="Pending">Pending Only</option>
+            <option value="Partial">Partial Payments</option>
             <option value="Overdue">Overdue Only</option>
           </select>
           <div class="table-search" role="search">
@@ -95,7 +100,7 @@
             <input type="search" id="fee-search" placeholder="Search member…" aria-label="Search">
           </div>
           <button class="btn btn-secondary btn-sm" onclick="exportFeesCSV()">📥 Export CSV</button>
-          <button class="btn btn-primary btn-sm" id="bulk-remind-btn">💬 Bulk WhatsApp</button>
+          <button class="btn btn-primary btn-sm" id="bulk-remind-btn">✉️ Bulk Email Reminder</button>
         </div>
       </div>
 
@@ -126,54 +131,80 @@
   </main>
 </div>
 
-<!-- WhatsApp Modal -->
-<div class="modal-backdrop" id="whatsapp-modal" role="dialog" aria-modal="true">
+<!-- Email Reminder Modal -->
+<div class="modal-backdrop" id="email-remind-modal" role="dialog" aria-modal="true" aria-labelledby="email-remind-title">
   <div class="modal modal-sm">
-    <div class="modal-header"><h2 class="modal-title">💬 WhatsApp Reminder</h2><button class="modal-close" data-modal-close aria-label="Close">✕</button></div>
+    <div class="modal-header">
+      <h2 class="modal-title" id="email-remind-title">✉️ Email Reminder</h2>
+      <button class="modal-close" data-modal-close aria-label="Close">✕</button>
+    </div>
     <div class="modal-body">
-      <div class="whatsapp-header"><div class="whatsapp-icon">W</div><div><div style="font-weight:600;" id="wa-member-name">—</div><div style="font-size:var(--font-xs);color:var(--text-muted);" id="wa-member-phone">—</div></div></div>
-      <div class="whatsapp-preview" id="wa-message"></div>
-      <div class="card" style="background:var(--warning-subtle);border-color:rgba(245,158,11,0.3);padding:var(--space-4);font-size:var(--font-xs);color:var(--text-secondary);">
-        ⚠️ <strong>Demo Mode:</strong> Opens WhatsApp. Real automated messaging requires WhatsApp Business API (Phase 2).
+      <div style="display:flex; align-items:center; gap:var(--space-3); margin-bottom:var(--space-4);">
+        <div class="user-avatar" id="email-member-avatar">—</div>
+        <div>
+          <div style="font-weight:700; color:var(--text-dark);" id="email-member-name">—</div>
+          <div style="font-size:var(--font-xs); color:var(--text-muted);" id="email-member-address">—</div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="email-subject">Subject</label>
+        <input type="text" id="email-subject" class="form-input" value="Fee Reminder — J3 Fitness Studio">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="email-body">Message</label>
+        <textarea id="email-body" class="form-textarea" style="min-height:120px;"></textarea>
       </div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-secondary btn-sm" data-modal-close>Cancel</button>
-      <a href="#" id="wa-send-btn" class="btn btn-primary btn-sm" target="_blank" rel="noopener noreferrer">Open WhatsApp</a>
+      <button class="btn btn-primary btn-sm" id="email-send-btn">✉️ Send Reminder</button>
     </div>
   </div>
 </div>
 
+<script src="../js/db.js"></script>
 <script src="../js/data.js"></script>
 <script src="../js/main.js"></script>
 <script src="../js/admin.js"></script>
+<script src="../js/email-client.js"></script>
+<script src="../js/reminder-engine.js"></script>
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-  const payments = getPayments();
-  const members  = getMembers();
-
+window.GymDB.ready.then(() => {
   function getPendingRecords(filter) {
-    return payments
-      .filter(p => filter === 'all' ? (p.status === 'Pending' || p.status === 'Overdue') : p.status === filter)
-      .filter(p => {
+    const mems = getMembers();
+    return mems
+      .filter(m => (Number(m.pendingAmount) > 0 || m.feeStatus === 'Pending' || m.feeStatus === 'Partial' || m.feeStatus === 'Overdue'))
+      .filter(m => {
+        if (filter === 'all') return true;
+        return m.feeStatus === filter;
+      })
+      .filter(m => {
         const q = document.getElementById('fee-search')?.value?.toLowerCase() || '';
-        return !q || p.memberName.toLowerCase().includes(q) || p.memberId.toLowerCase().includes(q);
-      });
+        return !q || (m.name && m.name.toLowerCase().includes(q)) || (m.id && m.id.toLowerCase().includes(q));
+      })
+      .map(m => ({
+        memberId: m.id,
+        memberName: m.name,
+        plan: m.membership,
+        amount: Number(m.pendingAmount) > 0 ? Number(m.pendingAmount) : (Number(m.feeAmount) || 1500),
+        dueDate: m.feeDueDate || m.expiryDate,
+        status: m.feeStatus || 'Pending'
+      }));
   }
 
   function renderFees(records) {
     const tbody = document.getElementById('fees-tbody');
     const infoEl = document.getElementById('fees-info');
     if (!tbody) return;
-    if (infoEl) infoEl.textContent = `Showing ${records.length} fee(s)`;
+    if (infoEl) infoEl.textContent = `Showing ${records.length} pending fee(s)`;
 
     if (records.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><span class="empty-state-icon">✅</span><h3>No Pending Fees</h3><p>All fees are up to date.</p></div></td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><span class="empty-state-icon">✅</span><h3>No Pending Fees</h3><p>All member accounts are settled.</p></div></td></tr>`;
       return;
     }
 
     tbody.innerHTML = records.map(p => {
-      const cls = p.status === 'Overdue' ? 'danger' : 'warning';
+      const cls = p.status === 'Overdue' ? 'danger' : (p.status === 'Partial' ? 'warning' : 'warning');
       return `
         <tr>
           <td><input type="checkbox" class="fee-check" data-id="${p.memberId}" aria-label="Select ${p.memberName}"></td>
@@ -192,9 +223,8 @@ document.addEventListener('DOMContentLoaded', function() {
           <td><span class="badge badge-${cls}">${p.status}</span></td>
           <td>
             <div class="table-actions">
-              <a href="member-profile.html?id=${p.memberId}" class="action-btn view" title="View Profile" aria-label="View ${p.memberName}">👁</a>
-              <button class="action-btn whatsapp" title="WhatsApp" onclick="openWAModal('${p.memberId}')" aria-label="WhatsApp ${p.memberName}">💬</button>
-              <button class="action-btn payment" title="Mark Paid" onclick="markPaid('${p.memberId}', '${p.id}')" aria-label="Mark paid for ${p.memberName}">✅</button>
+              <a href="member-profile.html?id=${encodeURIComponent(p.memberId)}" class="action-btn view" title="View Profile" aria-label="View ${p.memberName}">👁</a>
+              <button class="action-btn payment" title="Record Payment" onclick="markPaid('${p.memberId}')" aria-label="Record payment for ${p.memberName}">💳</button>
             </div>
           </td>
         </tr>
@@ -203,15 +233,16 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function updateStats() {
-    const all = payments;
-    const pending   = all.filter(p => p.status === 'Pending');
-    const overdue   = all.filter(p => p.status === 'Overdue');
-    const collected = all.filter(p => p.status === 'Paid').reduce((s, p) => s + p.amount, 0);
-    const pendingAmt = [...pending, ...overdue].reduce((s, p) => s + p.amount, 0);
+    const mems = getMembers();
+    const pays = getPayments();
+    const pendingMems = mems.filter(m => m.pendingAmount > 0 || m.feeStatus === 'Pending' || m.feeStatus === 'Partial');
+    const overdueMems = mems.filter(m => m.feeStatus === 'Overdue');
+    const collected = pays.filter(p => p.status === 'Paid').reduce((s, p) => s + (Number(p.amount) || 0), 0);
+    const pendingAmt = mems.reduce((s, m) => s + (Number(m.pendingAmount) || 0), 0);
 
     document.getElementById('fee-total-pending').textContent = formatCurrency(pendingAmt);
-    document.getElementById('fee-overdue-count').textContent = overdue.length;
-    document.getElementById('fee-pending-count').textContent = pending.length;
+    document.getElementById('fee-overdue-count').textContent = overdueMems.length;
+    document.getElementById('fee-pending-count').textContent = pendingMems.length;
     document.getElementById('fee-collected').textContent     = formatCurrency(collected);
   }
 
@@ -230,47 +261,88 @@ document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('.fee-check').forEach(c => c.checked = this.checked);
   });
 
-  document.getElementById('bulk-remind-btn')?.addEventListener('click', function() {
+  document.getElementById('bulk-remind-btn')?.addEventListener('click', async function() {
     const checked = Array.from(document.querySelectorAll('.fee-check:checked'));
     if (checked.length === 0) {
       showToast('Select at least one member to send bulk reminder.', 'warning', 'No Selection');
       return;
     }
-    showToast(`Demo: Bulk WhatsApp reminder for ${checked.length} member(s). Real bulk messaging requires WhatsApp Business API (Phase 2).`, 'info', 'Demo Mode', 6000);
+
+    const mems = getMembers();
+    const selectedMembers = checked.map(cb => {
+      const mId = cb.dataset.id;
+      return mems.find(m => m.id === mId);
+    }).filter(Boolean);
+
+    const originalText = this.textContent;
+    this.disabled = true;
+    this.textContent = '⏳ Dispatching…';
+
+    try {
+      const result = await window.ReminderEngine.sendBulkToSelected({
+        members: selectedMembers,
+        type: 'FEE_DUE'
+      });
+      if (result && result.success) {
+        const s = result.summary || {};
+        showToast(`Bulk reminder complete: ${s.sent || 0} sent, ${s.failed || 0} failed.`, 'success', 'Complete');
+      } else {
+        showToast('Bulk reminder dispatch finished.', 'info', 'Notification');
+      }
+    } catch (err) {
+      showToast('Error during bulk reminder: ' + err.message, 'danger', 'Error');
+    } finally {
+      this.disabled = false;
+      this.textContent = originalText;
+    }
   });
 
-  window.markPaid = function(memberId, paymentId) {
-    if (!confirm('Mark this fee as paid?')) return;
-    const pays = getPayments();
-    const rec = pays.find(p => p.memberId === memberId && (p.status === 'Pending' || p.status === 'Overdue'));
-    if (rec) { rec.status = 'Paid'; rec.date = '2026-08-15'; rec.method = 'Cash'; }
+  window.markPaid = async function(memberId) {
     const mems = getMembers();
-    const idx = mems.findIndex(m => m.id === memberId);
-    if (idx >= 0) mems[idx].feeStatus = 'Paid';
-    savePayments(pays); saveMembers(mems);
-    renderFees(getPendingRecords(document.getElementById('fee-filter').value));
-    updateStats();
-    showToast('Fee marked as paid.', 'success', 'Updated');
-  };
-
-  window.openWAModal = function(memberId) {
-    const m = members.find(x => x.id === memberId);
-    const p = payments.find(x => x.memberId === memberId && (x.status === 'Pending' || x.status === 'Overdue'));
+    const m = mems.find(x => x.id === memberId);
     if (!m) return;
-    const msg = `Hello ${m.name},\n\nYour gym fee of ${p ? formatCurrency(p.amount) : '₹XXXX'} is *${p?.status || 'Pending'}*.\n\n📅 Due Date: ${p ? formatDate(p.dueDate) : '—'}\n\nPlease pay at your earliest.\n\nThank you.\n— J3 Fitness Studio`;
-    document.getElementById('wa-member-name').textContent  = m.name;
-    document.getElementById('wa-member-phone').textContent = m.phone;
-    document.getElementById('wa-message').textContent = msg;
-    document.getElementById('wa-send-btn').href = `https://wa.me/${m.phone}?text=${encodeURIComponent(msg)}`;
-    openModal('whatsapp-modal');
+    const dueAmt = m.pendingAmount > 0 ? m.pendingAmount : (m.feeAmount || 1500);
+    const entered = prompt(`Record payment for ${m.name}.\nEnter amount in ₹ (Default: full balance of ₹${dueAmt}):`, dueAmt);
+    if (!entered) return;
+    const amt = Number(entered);
+    if (isNaN(amt) || amt <= 0) {
+      showToast('Invalid payment amount entered.', 'danger', 'Error');
+      return;
+    }
+    try {
+      const res = await fetch('/api/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          memberId: m.id,
+          amount: amt,
+          method: 'Cash',
+          reference: 'Fee module settlement',
+          notes: 'Payment recorded via Fees & Pending list'
+        })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        if (window.GymDB) await window.GymDB.sync();
+        renderFees(getPendingRecords(document.getElementById('fee-filter').value));
+        updateStats();
+        showToast(data.message, 'success', 'Payment Recorded');
+      } else {
+        showToast(data.error || 'Payment failed', 'danger', 'Error');
+      }
+    } catch (err) {
+      showToast('Network error recording payment: ' + err.message, 'danger', 'Error');
+    }
   };
 });
 
 function exportFeesCSV() {
-  const rows = getPayments()
-    .filter(p => p.status === 'Pending' || p.status === 'Overdue')
-    .map(p => [p.id, p.memberName, p.memberId, p.plan, formatCurrency(p.amount), p.dueDate || '—', p.status]);
-  exportCSV(['Receipt ID', 'Member', 'ID', 'Plan', 'Amount', 'Due Date', 'Status'], rows, 'pending-fees.csv');
+  const mems = getMembers();
+  const rows = mems
+    .filter(m => Number(m.pendingAmount) > 0 || m.feeStatus === 'Pending' || m.feeStatus === 'Partial' || m.feeStatus === 'Overdue')
+    .map(m => [m.id, m.name, m.membership, formatCurrency(m.pendingAmount || m.feeAmount), m.feeDueDate || '—', m.feeStatus]);
+  exportCSV(['Member ID', 'Name', 'Plan', 'Pending Amount', 'Due Date', 'Status'], rows, 'pending-fees.csv');
 }
 </script>
 </body>

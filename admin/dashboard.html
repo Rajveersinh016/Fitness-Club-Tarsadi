@@ -8,13 +8,65 @@
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/admin.css">
   <link rel="stylesheet" href="../css/responsive.css">
+  <style id="auth-shield">body { display: none !important; }</style>
+  <script>
+    if (window.location.protocol === 'file:') {
+      document.documentElement.innerHTML = '<body style="background:#0E100F;color:#EF4444;font-family:sans-serif;padding:40px;text-align:center;"><h2>Direct file:// protocol access is blocked for security.</h2><p style="color:#A1A1AA;">Please run the backend server and open <a href="http://localhost:5000/admin/login.html" style="color:#C8F536;">http://localhost:5000/admin/login.html</a></p></body>';
+      window.stop();
+    }
+  </script>
 </head>
 <body class="admin-body">
 
-  <!-- Grouped Sidebar Container -->
-  <aside class="sidebar" id="sidebar-container">
-    <!-- Populated by js/sidebar.js -->
-  </aside>
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar" role="navigation" aria-label="Admin sidebar">
+  <div class="sidebar-header">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon">G</div>
+      <div>
+        <div class="sidebar-logo-text">J3 FITNESS STUDIO</div>
+        <div class="sidebar-logo-sub">Admin Panel</div>
+      </div>
+    </div>
+    <button class="sidebar-close" id="sidebar-close" aria-label="Close sidebar">✕</button>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="sidebar-section-label">MAIN</div>
+    <a href="dashboard.html"  class="sidebar-item active" id="nav-dashboard">Dashboard</a>
+
+    <div class="sidebar-section-label">MEMBERS</div>
+    <a href="members.html"    class="sidebar-item " id="nav-members">Members</a>
+    <a href="plans.html"      class="sidebar-item" id="nav-plans">Plans & Pricing</a>
+
+    <div class="sidebar-section-label">FINANCE</div>
+    <a href="fees.html"       class="sidebar-item " id="nav-fees">Fees & Pending</a>
+    <a href="payments.html"   class="sidebar-item " id="nav-payments">Payments</a>
+    <a href="receipts.html"   class="sidebar-item " id="nav-receipts">Receipts</a>
+
+    <div class="sidebar-section-label">REPORTING</div>
+    <a href="reports.html"    class="sidebar-item " id="nav-reports">Monthly Reports</a>
+
+    <div class="sidebar-section-label">COMMUNICATION</div>
+    <a href="inquiries.html"  class="sidebar-item " id="nav-inquiries">Inquiries</a>
+
+    <div class="sidebar-section-label">SYSTEM</div>
+    <a href="settings.html"   class="sidebar-item " id="nav-settings">Settings</a>
+    <a href="../index.html"   class="sidebar-item" target="_blank">View Website</a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="admin-profile">
+      <div class="admin-avatar" aria-hidden="true">AD</div>
+      <div class="admin-profile-info">
+        <div class="admin-profile-name">Admin</div>
+        <div class="admin-profile-role">Super Admin</div>
+      </div>
+    </div>
+    <button class="sidebar-item" data-logout style="color: var(--danger);">
+      Logout
+    </button>
+  </div>
+</aside>
+<div class="sidebar-overlay" id="sidebar-overlay" aria-hidden="true"></div>
 
   <!-- Main Admin Workspace Canvas -->
   <div class="admin-main">
@@ -22,7 +74,7 @@
     <!-- Topbar Header (Ref Mockup Top Area) -->
     <header class="admin-topbar">
       <div class="topbar-left">
-        <button class="topbar-menu-btn" id="admin-menu-btn" aria-label="Toggle menu">☰</button>
+        <button class="topbar-menu-btn" id="topbar-menu-btn" aria-label="Toggle menu">☰</button>
         <div>
           <h1 class="topbar-title">Good Morning, Admin 👋</h1>
           <p class="topbar-subtitle">Here's what's happening with your gym today.</p>
@@ -58,20 +110,20 @@
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             </div>
           </div>
-          <div class="kpi-value num-tabular" id="dash-total-members">1,248</div>
-          <div class="kpi-subtext"><span class="kpi-trend-green">▲ 12</span> this month</div>
+          <div class="kpi-value num-tabular" id="dash-total-members">0</div>
+          <div class="kpi-subtext" id="dash-total-subtext"><span class="kpi-trend-green" id="dash-active-members-count">0</span> active members</div>
         </div>
 
-        <!-- Today's Attendance Card -->
+        <!-- Inquiries Card -->
         <div class="kpi-card">
           <div class="kpi-header">
-            <span class="kpi-label">Today's Attendance</span>
-            <div class="kpi-icon-box kpi-icon-green">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>
+            <span class="kpi-label">Active Inquiries</span>
+            <div class="kpi-icon-wrap" style="color:var(--accent);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
             </div>
           </div>
-          <div class="kpi-value num-tabular" id="dash-today-att">387</div>
-          <div class="kpi-subtext"><span class="kpi-trend-green">78%</span> of active members</div>
+          <div class="kpi-value num-tabular" id="dash-inquiries-count">0</div>
+          <div class="kpi-trend trend-neutral"><span>Website leads</span></div>
         </div>
 
         <!-- Pending Fees Card -->
@@ -82,8 +134,8 @@
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
             </div>
           </div>
-          <div class="kpi-value num-tabular" id="dash-pending-fees">₹38,450</div>
-          <div class="kpi-subtext"><span class="kpi-trend-amber">23 members</span></div>
+          <div class="kpi-value num-tabular" id="dash-pending-fees">₹0</div>
+          <div class="kpi-subtext" id="dash-pending-subtext"><span class="kpi-trend-amber" id="dash-pending-members-count">0 members</span></div>
         </div>
 
         <!-- This Month's Collection Card -->
@@ -94,27 +146,24 @@
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
             </div>
           </div>
-          <div class="kpi-value num-tabular" id="dash-month-coll">₹1,24,800</div>
-          <div class="kpi-subtext"><span class="kpi-trend-green">▲ 18%</span> from last month</div>
+          <div class="kpi-value num-tabular" id="dash-month-coll">₹0</div>
+          <div class="kpi-subtext" id="dash-month-subtext"><span class="kpi-trend-green" id="dash-month-status">0 payments this month</span></div>
         </div>
       </section>
 
-      <!-- Middle Dashboard Layout (Attendance Overview + Pending Fees List) -->
+      <!-- Middle Dashboard Layout (Membership Plans & Pending Fees) -->
       <section class="middle-dashboard-grid">
-        <!-- Attendance Line Chart Panel -->
+        <!-- Membership Plans Distribution Panel -->
         <div class="dashboard-card">
           <div class="card-header-row">
             <div>
-              <h2 class="card-title">Attendance Overview</h2>
+              <h2 class="card-title">Membership Plans Overview</h2>
+              <div style="font-size:var(--font-xs); color:var(--text-muted); margin-top:4px;">Active enrollment distribution</div>
             </div>
-            <div class="chart-tabs">
-              <button class="chart-tab active">7 Days</button>
-              <button class="chart-tab">30 Days</button>
-              <button class="chart-tab">3 Months</button>
-            </div>
+            <a href="plans.html" class="card-action-link">Manage Plans →</a>
           </div>
-          <div class="chart-svg-container">
-            <svg id="attendance-line-chart" style="width:100%; height:220px;"></svg>
+          <div id="plans-distribution-container" style="padding:16px 0; display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:16px;">
+            <!-- Rendered dynamically -->
           </div>
         </div>
 
@@ -126,61 +175,7 @@
           </div>
 
           <div class="pending-fees-list" id="pending-fees-container">
-            <div class="pending-fee-item">
-              <div class="pending-fee-user">
-                <div class="user-avatar">RS</div>
-                <div>
-                  <div class="user-name">Rahul Sharma</div>
-                  <div class="user-due">Due: 12 May</div>
-                </div>
-              </div>
-              <div style="display:flex; align-items:center; gap:12px;">
-                <div class="fee-amount">₹2,500</div>
-                <button class="btn-reminder" onclick="sendWhatsAppReminder('Rahul Sharma', '₹2,500', '+91 98765 43210')">Send Reminder</button>
-              </div>
-            </div>
-
-            <div class="pending-fee-item">
-              <div class="pending-fee-user">
-                <div class="user-avatar">AP</div>
-                <div>
-                  <div class="user-name">Amit Patel</div>
-                  <div class="user-due">Due: 10 May</div>
-                </div>
-              </div>
-              <div style="display:flex; align-items:center; gap:12px;">
-                <div class="fee-amount">₹1,800</div>
-                <button class="btn-reminder" onclick="sendWhatsAppReminder('Amit Patel', '₹1,800', '+91 98765 43211')">Send Reminder</button>
-              </div>
-            </div>
-
-            <div class="pending-fee-item">
-              <div class="pending-fee-user">
-                <div class="user-avatar">JP</div>
-                <div>
-                  <div class="user-name">Jayesh Parmar</div>
-                  <div class="user-due">Due: 08 May</div>
-                </div>
-              </div>
-              <div style="display:flex; align-items:center; gap:12px;">
-                <div class="fee-amount">₹1,200</div>
-                <button class="btn-reminder" onclick="sendWhatsAppReminder('Jayesh Parmar', '₹1,200', '+91 98765 43212')">Send Reminder</button>
-              </div>
-            </div>
-
-            <div class="pending-fee-item">
-              <div class="pending-fee-user">
-                <div class="user-avatar">PD</div>
-                <div>
-                  <div class="user-name">Pooja Desai</div>
-                  <div class="user-due">Due: 05 May</div>
-                </div>
-              </div>
-              <div style="display:flex; align-items:center; gap:12px;">
-                <div class="fee-amount">₹3,000</div>
-                <button class="btn-reminder" onclick="sendWhatsAppReminder('Pooja Desai', '₹3,000', '+91 98765 43213')">Send Reminder</button>
-              </div>
-            </div>
+            <div style="text-align:center; padding:var(--space-6); color:var(--text-muted); font-size:var(--font-sm);">No pending fees. All accounts are up to date.</div>
           </div>
         </div>
       </section>
@@ -211,15 +206,15 @@
             </div>
           </a>
 
-          <a href="attendance.html" class="quick-action-btn">
-            <div class="quick-action-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>
-            </div>
-            <div>
-              <div class="quick-action-title">View Attendance</div>
-              <div class="quick-action-sub">Today's attendance</div>
-            </div>
-          </a>
+          <a href="inquiries.html" class="quick-action-btn">
+          <div class="quick-action-icon" style="background:rgba(59,130,246,0.1); color:#3B82F6;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </div>
+          <div class="quick-action-text">
+            <div class="quick-action-title">Website Inquiries</div>
+            <div class="quick-action-sub">Manage leads & prospects</div>
+          </div>
+        </a>
 
           <a href="reports.html" class="quick-action-btn">
             <div class="quick-action-icon">
@@ -250,103 +245,25 @@
                   <th>Membership</th>
                   <th>Expiry Date</th>
                   <th>Status</th>
-                  <th>Last Check-in</th>
+                  <th>Joined</th>
                 </tr>
               </thead>
               <tbody id="recent-members-tbody">
-                <tr>
-                  <td>
-                    <div style="display:flex; align-items:center; gap:8px;">
-                      <div class="user-avatar">RS</div>
-                      <span style="font-weight:800; color:var(--text-dark);">Rahul Sharma</span>
-                    </div>
-                  </td>
-                  <td>Premium</td>
-                  <td>15 May, 2026</td>
-                  <td><span class="badge badge-active">Active</span></td>
-                  <td>Today, 07:45 AM</td>
-                </tr>
-                <tr>
-                  <td>
-                    <div style="display:flex; align-items:center; gap:8px;">
-                      <div class="user-avatar">AP</div>
-                      <span style="font-weight:800; color:var(--text-dark);">Amit Patel</span>
-                    </div>
-                  </td>
-                  <td>Standard</td>
-                  <td>22 May, 2026</td>
-                  <td><span class="badge badge-active">Active</span></td>
-                  <td>Today, 08:10 AM</td>
-                </tr>
-                <tr>
-                  <td>
-                    <div style="display:flex; align-items:center; gap:8px;">
-                      <div class="user-avatar">PD</div>
-                      <span style="font-weight:800; color:var(--text-dark);">Priya Desai</span>
-                    </div>
-                  </td>
-                  <td>Premium</td>
-                  <td>10 Jun, 2026</td>
-                  <td><span class="badge badge-active">Active</span></td>
-                  <td>Today, 06:30 AM</td>
-                </tr>
-                <tr>
-                  <td>
-                    <div style="display:flex; align-items:center; gap:8px;">
-                      <div class="user-avatar">JP</div>
-                      <span style="font-weight:800; color:var(--text-dark);">Jayesh Parmar</span>
-                    </div>
-                  </td>
-                  <td>Standard</td>
-                  <td>18 May, 2026</td>
-                  <td><span class="badge badge-inactive">Inactive</span></td>
-                  <td>—</td>
-                </tr>
+                <tr><td colspan="5" style="text-align:center; padding:var(--space-6); color:var(--text-muted); font-size:var(--font-sm);">No members found in database. Use <strong>+ Add Member</strong> to register.</td></tr>
               </tbody>
             </table>
           </div>
         </div>
 
-        <!-- Expiring Memberships Panel (Ref Mockup Panel) -->
+        <!-- Expiring Memberships Panel -->
         <div class="dashboard-card">
           <div class="card-header-row">
             <h2 class="card-title">Expiring Memberships</h2>
             <a href="members.html?filter=expiring" class="card-action-link">View All →</a>
           </div>
 
-          <div style="display:flex; flex-direction:column; gap:8px;">
-            <div class="expiring-item">
-              <div style="display:flex; align-items:center; gap:10px;">
-                <div class="user-avatar">VS</div>
-                <div>
-                  <div class="user-name">Vikas Singh</div>
-                  <div class="user-due">Premium Plan</div>
-                </div>
-              </div>
-              <div class="expiring-tag">Expires in 5 days</div>
-            </div>
-
-            <div class="expiring-item">
-              <div style="display:flex; align-items:center; gap:10px;">
-                <div class="user-avatar">NP</div>
-                <div>
-                  <div class="user-name">Neha Patel</div>
-                  <div class="user-due">Standard Plan</div>
-                </div>
-              </div>
-              <div class="expiring-tag">Expires in 8 days</div>
-            </div>
-
-            <div class="expiring-item">
-              <div style="display:flex; align-items:center; gap:10px;">
-                <div class="user-avatar">HM</div>
-                <div>
-                  <div class="user-name">Harsh Mehta</div>
-                  <div class="user-due">Premium Plan</div>
-                </div>
-              </div>
-              <div class="expiring-tag">Expires in 12 days</div>
-            </div>
+          <div id="expiring-members-container" style="display:flex; flex-direction:column; gap:8px;">
+            <div style="text-align:center; padding:var(--space-6); color:var(--text-muted); font-size:var(--font-sm);">No memberships expiring in the next 30 days.</div>
           </div>
         </div>
       </section>
@@ -354,80 +271,165 @@
     </main>
   </div>
 
+  <script src="../js/db.js"></script>
   <script src="../js/data.js"></script>
   <script src="../js/main.js"></script>
-  <script src="../js/sidebar.js"></script>
   <script src="../js/admin.js"></script>
+  <script src="../js/sidebar.js"></script>
   <script>
-    document.addEventListener('DOMContentLoaded', function() {
-      // Dynamic KPI cards from LocalStorage
+    function renderDashboardData() {
       if (typeof getDashboardStats === 'function') {
         const stats = getDashboardStats();
-        const totalEl   = document.getElementById('dash-total-members');
-        const todayEl   = document.getElementById('dash-today-att');
-        const pendingEl = document.getElementById('dash-pending-fees');
-        const monthEl   = document.getElementById('dash-month-coll');
+        const totalEl     = document.getElementById('dash-total-members');
+        const activeSubEl = document.getElementById('dash-active-members-count');
+        const inqEl       = document.getElementById('dash-inquiries-count');
+        const pendingEl   = document.getElementById('dash-pending-fees');
+        const pendSubEl   = document.getElementById('dash-pending-members-count');
+        const monthEl     = document.getElementById('dash-month-coll');
+        const monthSubEl  = document.getElementById('dash-month-status');
 
-        if (totalEl)   totalEl.textContent   = stats.total.toLocaleString('en-IN');
-        if (todayEl)   todayEl.textContent   = stats.todayAtt.toLocaleString('en-IN');
-        if (pendingEl) pendingEl.textContent = '₹' + stats.pendingAmount.toLocaleString('en-IN');
-        if (monthEl)   monthEl.textContent   = '₹' + stats.collected.toLocaleString('en-IN');
+        const pendingMems = (typeof getPendingFees === 'function') ? getPendingFees() : [];
+        const pendingCount = pendingMems.length;
+
+        if (totalEl)     totalEl.textContent     = (stats.total || 0).toLocaleString('en-IN');
+        if (activeSubEl) activeSubEl.textContent = stats.active || 0;
+        if (inqEl)       inqEl.textContent       = (window.GymDB && GymDB.inquiries ? GymDB.inquiries.getAll().length : 0).toLocaleString('en-IN');
+        if (pendingEl)   pendingEl.textContent   = '₹' + (stats.pendingAmount || 0).toLocaleString('en-IN');
+        if (pendSubEl)   pendSubEl.textContent   = `${pendingCount} member${pendingCount === 1 ? '' : 's'}`;
+
+        // Compute current month's collection
+        const payments = (typeof getPayments === 'function') ? getPayments() : (window.GymDB ? GymDB.payments.getAll() : []);
+        const now = new Date();
+        const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const thisMonthPays = payments.filter(p => p.status === 'Paid' && p.date && p.date.startsWith(curYm));
+        const thisMonthTotal = thisMonthPays.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+
+        if (monthEl)    monthEl.textContent    = '₹' + thisMonthTotal.toLocaleString('en-IN');
+        if (monthSubEl) monthSubEl.textContent = `${thisMonthPays.length} payment${thisMonthPays.length === 1 ? '' : 's'} this month`;
       }
 
       // Dynamic Recent Members table
       if (typeof getMembers === 'function') {
-        const recentMembers = getMembers().slice(0, 4);
+        const allMembers = getMembers();
+        const recentMembers = allMembers.slice(-5).reverse();
         const tbody = document.getElementById('recent-members-tbody');
-        if (tbody && recentMembers.length > 0) {
-          tbody.innerHTML = recentMembers.map(m => `
-            <tr>
-              <td>
-                <div style="display:flex; align-items:center; gap:8px;">
-                  <div class="user-avatar">${getInitials(m.name)}</div>
-                  <span style="font-weight:800; color:var(--text-dark);">${m.name}</span>
-                </div>
-              </td>
-              <td>${m.membership}</td>
-              <td>${formatDate(m.expiryDate)}</td>
-              <td><span class="badge badge-${m.status === 'Active' ? 'active' : m.status === 'Expired' ? 'inactive' : 'pending'}">${m.status}</span></td>
-              <td>Today, 08:30 AM</td>
-            </tr>
-          `).join('');
+        if (tbody) {
+          if (recentMembers.length > 0) {
+            tbody.innerHTML = recentMembers.map(m => `
+              <tr>
+                <td>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <div class="user-avatar">${escapeHtml(getInitials(m.name || 'Member'))}</div>
+                    <span style="font-weight:800; color:var(--text-dark);">${escapeHtml(m.name || '—')}</span>
+                  </div>
+                </td>
+                <td>${escapeHtml(m.membership || '—')}</td>
+                <td>${m.expiryDate ? formatDate(m.expiryDate) : '—'}</td>
+                <td><span class="badge badge-${m.status === 'Active' ? 'active' : m.status === 'Expired' ? 'inactive' : 'pending'}">${escapeHtml(m.status || 'Active')}</span></td>
+                <td>${m.joinDate ? formatDate(m.joinDate) : '—'}</td>
+              </tr>
+            `).join('');
+          } else {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:var(--space-6); color:var(--text-muted); font-size:var(--font-sm);">No members found in database. Use <strong>+ Add Member</strong> to register.</td></tr>';
+          }
         }
       }
 
       // Dynamic Pending Fees list
       if (typeof getPendingFees === 'function') {
-        const pending = getPendingFees().slice(0, 4);
+        const pending = getPendingFees().slice(0, 5);
         const pendingContainer = document.getElementById('pending-fees-container');
-        if (pendingContainer && pending.length > 0) {
-          pendingContainer.innerHTML = pending.map(p => `
-            <div class="pending-fee-item">
-              <div class="pending-fee-user">
-                <div class="user-avatar">${getInitials(p.memberName)}</div>
-                <div>
-                  <div class="user-name">${p.memberName}</div>
-                  <div class="user-due">Due: ${formatDate(p.dueDate)}</div>
+        if (pendingContainer) {
+          if (pending.length > 0) {
+            pendingContainer.innerHTML = pending.map(p => `
+              <div class="pending-fee-item">
+                <div class="pending-fee-user">
+                  <div class="user-avatar">${escapeHtml(getInitials(p.name || p.memberName || 'User'))}</div>
+                  <div>
+                    <div class="user-name">${escapeHtml(p.name || p.memberName || 'Member')}</div>
+                    <div class="user-due">Due: ${p.expiryDate ? formatDate(p.expiryDate) : 'Immediate'}</div>
+                  </div>
+                </div>
+                <div style="display:flex; align-items:center; gap:12px;">
+                  <div class="fee-amount">${formatCurrency(p.pendingAmount || p.feeAmount || 0)}</div>
                 </div>
               </div>
-              <div style="display:flex; align-items:center; gap:12px;">
-                <div class="fee-amount">${formatCurrency(p.amount)}</div>
-                <button class="btn-reminder" onclick="sendWhatsAppReminder('${p.memberName.replace(/'/g, "\\'")}', '${p.amount}', '9876500000')">Send Reminder</button>
-              </div>
-            </div>
-          `).join('');
+            `).join('');
+          } else {
+            pendingContainer.innerHTML = '<div style="text-align:center; padding:var(--space-6); color:var(--text-muted); font-size:var(--font-sm);">No pending fees. All accounts are up to date.</div>';
+          }
         }
       }
 
-      // Render line chart with ref mockup colors
-      const chartEl = document.getElementById('attendance-line-chart');
-      if (chartEl && window.drawLineChart) {
-        window.drawLineChart(chartEl, [45, 60, 52, 72, 85, 64, 78], ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], {
-          lineColor: '#C8F536',
-          labelColor: '#858783',
-          gridColor: '#E2E3DF'
-        });
+      renderPlansDistribution();
+      renderExpiringMemberships();
+    }
+
+    function renderExpiringMemberships() {
+      const container = document.getElementById('expiring-members-container');
+      if (!container) return;
+      const members = (typeof getMembers === 'function') ? getMembers() : [];
+      const expiring = members.filter(m => {
+        if (m.status !== 'Active') return false;
+        const days = getDaysUntilExpiry(m.expiryDate);
+        return days !== null && days >= 0 && days <= 30;
+      }).sort((a, b) => (getDaysUntilExpiry(a.expiryDate) || 0) - (getDaysUntilExpiry(b.expiryDate) || 0)).slice(0, 5);
+
+      if (expiring.length > 0) {
+        container.innerHTML = expiring.map(m => {
+          const days = getDaysUntilExpiry(m.expiryDate);
+          const tag = days === 0 ? 'Expires today' : (days === 1 ? 'Expires tomorrow' : `Expires in ${days}d`);
+          return `
+            <div class="expiring-item">
+              <div style="display:flex; align-items:center; gap:10px;">
+                <div class="user-avatar">${getInitials(m.name || 'Member')}</div>
+                <div>
+                  <div class="user-name">${m.name || '—'}</div>
+                  <div class="user-due">${m.membership || 'Standard Plan'}</div>
+                </div>
+              </div>
+              <div class="expiring-tag">${tag}</div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        container.innerHTML = '<div style="text-align:center; padding:var(--space-6); color:var(--text-muted); font-size:var(--font-sm);">No memberships expiring in the next 30 days.</div>';
       }
+    }
+
+    function renderPlansDistribution() {
+      const container = document.getElementById('plans-distribution-container');
+      if (!container || !window.GymDB) return;
+      const members = (typeof getMembers === 'function') ? getMembers() : GymDB.members.getAll();
+      const plans = (typeof getMemberships === 'function') ? getMemberships() : GymDB.memberships.getAll();
+      const planCounts = {};
+      plans.forEach(p => planCounts[p.name || p.id] = 0);
+      members.forEach(m => {
+        const pName = m.membership || 'Monthly Plan';
+        planCounts[pName] = (planCounts[pName] || 0) + 1;
+      });
+
+      const entries = Object.entries(planCounts);
+      if (entries.length === 0) {
+        container.innerHTML = '<div style="text-align:center; grid-column:1/-1; padding:var(--space-4); color:var(--text-muted); font-size:var(--font-sm);">No membership plans found.</div>';
+        return;
+      }
+
+      container.innerHTML = entries.map(([name, count]) => `
+        <div style="background:var(--bg-light, #F8F9FA); border:1px solid var(--border-light, #E2E3DF); border-radius:12px; padding:16px; text-align:center;">
+          <div style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; margin-bottom:8px;">${name}</div>
+          <div style="font-size:28px; font-weight:800; color:var(--text-dark); font-family:var(--font-heading);">${count}</div>
+          <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">active enrolled</div>
+        </div>
+      `).join('');
+    }
+
+    document.addEventListener('DOMContentLoaded', async function() {
+      if (typeof window.GymDB !== 'undefined') {
+        await window.GymDB.ready;
+      }
+      renderDashboardData();
+      document.addEventListener('gymdb:ready', renderDashboardData);
     });
   </script>
 </body>

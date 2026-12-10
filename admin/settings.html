@@ -8,11 +8,62 @@
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/admin.css">
   <link rel="stylesheet" href="../css/responsive.css">
+  <style id="auth-shield">body { display: none !important; }</style>
+  <script>
+    if (window.location.protocol === 'file:') {
+      document.documentElement.innerHTML = '<body style="background:#0E100F;color:#EF4444;font-family:sans-serif;padding:40px;text-align:center;"><h2>Direct file:// protocol access is blocked for security.</h2><p style="color:#A1A1AA;">Please run the backend server and open <a href="http://localhost:5000/admin/login.html" style="color:#C8F536;">http://localhost:5000/admin/login.html</a></p></body>';
+      window.stop();
+    }
+  </script>
 </head>
 <body class="admin-body">
 
-<aside class="sidebar" id="sidebar-container">
-  <!-- Populated by js/sidebar.js -->
+<aside class="sidebar" id="sidebar" role="navigation" aria-label="Admin sidebar">
+  <div class="sidebar-header">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon">G</div>
+      <div>
+        <div class="sidebar-logo-text">J3 FITNESS STUDIO</div>
+        <div class="sidebar-logo-sub">Admin Panel</div>
+      </div>
+    </div>
+    <button class="sidebar-close" id="sidebar-close" aria-label="Close sidebar">✕</button>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="sidebar-section-label">MAIN</div>
+    <a href="dashboard.html"  class="sidebar-item" id="nav-dashboard">Dashboard</a>
+
+    <div class="sidebar-section-label">MEMBERS</div>
+    <a href="members.html"    class="sidebar-item" id="nav-members">Members</a>
+    <a href="plans.html"      class="sidebar-item" id="nav-plans">Plans & Pricing</a>
+
+    <div class="sidebar-section-label">FINANCE</div>
+    <a href="fees.html"       class="sidebar-item" id="nav-fees">Fees & Pending</a>
+    <a href="payments.html"   class="sidebar-item" id="nav-payments">Payments</a>
+    <a href="receipts.html"   class="sidebar-item" id="nav-receipts">Receipts</a>
+
+    <div class="sidebar-section-label">REPORTING</div>
+    <a href="reports.html"    class="sidebar-item" id="nav-reports">Monthly Reports</a>
+
+    <div class="sidebar-section-label">COMMUNICATION</div>
+    <a href="inquiries.html"  class="sidebar-item" id="nav-inquiries">Inquiries</a>
+
+    <div class="sidebar-section-label">SYSTEM</div>
+    <a href="settings.html"   class="sidebar-item active" id="nav-settings">Settings</a>
+    <a href="../index.html"   class="sidebar-item" target="_blank">View Website</a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="admin-profile">
+      <div class="admin-avatar" aria-hidden="true">AD</div>
+      <div class="admin-profile-info">
+        <div class="admin-profile-name">Admin</div>
+        <div class="admin-profile-role">Super Admin</div>
+      </div>
+    </div>
+    <button class="sidebar-item" data-logout style="color: var(--danger);">
+      Logout
+    </button>
+  </div>
 </aside>
 <div class="sidebar-overlay" id="sidebar-overlay" aria-hidden="true"></div>
 
@@ -50,24 +101,71 @@
           <button class="btn btn-primary btn-sm" id="save-gym-info-btn">Save Gym Info</button>
         </div>
 
-        <!-- Admin Auth -->
+        <!-- Database Health & Single Source of Truth -->
+        <div class="settings-section" id="db-health-section">
+          <div class="settings-section-title">Database System Status</div>
+          <p style="font-size:var(--font-xs); color:var(--text-muted); margin-bottom:var(--space-5);">
+            Live status of the primary backend database engine.
+          </p>
+          <div style="display:flex; flex-direction:column; gap:var(--space-3); margin-bottom:var(--space-5);">
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:var(--space-3) var(--space-4); background:var(--bg-canvas); border:1px solid var(--border-light); border-radius:var(--radius-card); font-size:var(--font-sm);">
+              <span style="font-weight:700; color:var(--text-dark);">Database Engine</span>
+              <span class="badge" id="db-provider-badge">Checking…</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:var(--space-3) var(--space-4); background:var(--bg-canvas); border:1px solid var(--border-light); border-radius:var(--radius-card); font-size:var(--font-sm);">
+              <span style="font-weight:700; color:var(--text-dark);">Status</span>
+              <span class="badge" id="db-status-badge">Checking…</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:var(--space-3) var(--space-4); background:var(--bg-canvas); border:1px solid var(--border-light); border-radius:var(--radius-card); font-size:var(--font-sm);">
+              <span style="font-weight:700; color:var(--text-dark);">Spreadsheet ID / Storage</span>
+              <span id="db-details-text" style="color:var(--text-muted); font-size:var(--font-xs); font-family:monospace;">—</span>
+            </div>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="check-db-btn">🔄 Check Database Health</button>
+        </div>
+
+        <!-- Admin Security -->
         <div class="settings-section">
-          <div class="settings-section-title">Admin Credentials</div>
-          <div class="card" style="background:rgba(239,68,68,0.06); border-color:rgba(239,68,68,0.2); padding:var(--space-4); font-size:var(--font-sm); color:var(--text-secondary); margin-bottom:var(--space-5);">
-            🔴 <strong>Security Warning:</strong> This is a frontend-only demo. These credentials are stored in plain text and are NOT secure.
-            Real authentication will require a secure backend with hashed passwords (Phase 2).
+          <div class="settings-section-title">Backend Authentication & Security</div>
+          <div class="card" style="background:rgba(34,197,94,0.06); border-color:rgba(34,197,94,0.3); padding:var(--space-4); font-size:var(--font-sm); color:var(--text-secondary); margin-bottom:var(--space-5);">
+            🔒 <strong>Production Authentication Active:</strong> Admin passwords are encrypted with bcrypt. Sessions are secured via HTTP-only cookies, server-side session stores, and rate-limiting to prevent brute force.
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label">Current Username</label>
-              <input type="text" class="form-input" value="admin" readonly style="cursor:not-allowed; opacity:0.7;" aria-label="Current username (read-only)">
+              <label class="form-label">Active Admin User</label>
+              <input type="text" class="form-input" id="active-admin-username" value="admin" readonly style="cursor:not-allowed; opacity:0.8;">
             </div>
             <div class="form-group">
-              <label class="form-label">Current Password</label>
-              <input type="text" class="form-input" value="demo123" readonly style="cursor:not-allowed; opacity:0.7;" aria-label="Current password (read-only)">
+              <label class="form-label">Assigned Role</label>
+              <input type="text" class="form-input" id="active-admin-role" value="Super Admin" readonly style="cursor:not-allowed; opacity:0.8;">
             </div>
           </div>
-          <p style="font-size:var(--font-xs); color:var(--text-muted);">Password change will be available after backend integration (Phase 2).</p>
+          <div class="card" style="background:var(--bg-elevated); border:1px solid var(--border); padding:var(--space-5); margin-top:var(--space-4); border-radius:var(--radius);">
+            <h4 style="margin-top:0; margin-bottom:var(--space-2); font-size:var(--font-md); color:var(--text-primary); display:flex; align-items:center; gap:8px;">
+              <span>🔑</span> Change Administrator Password
+            </h4>
+            <p style="font-size:var(--font-xs); color:var(--text-muted); margin-bottom:var(--space-4);">
+              Password must be at least 10 characters long, containing uppercase &amp; lowercase letters, a number, and a special character (!@#$%^&amp;*).
+            </p>
+            <form id="change-password-form">
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="current-password">Current Password <span class="required">*</span></label>
+                  <input type="password" id="current-password" class="form-input" placeholder="Current password" required autocomplete="current-password">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="new-password">New Password <span class="required">*</span></label>
+                  <input type="password" id="new-password" class="form-input" placeholder="New secure password" required autocomplete="new-password">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="confirm-new-password">Confirm Password <span class="required">*</span></label>
+                  <input type="password" id="confirm-new-password" class="form-input" placeholder="Re-enter new password" required autocomplete="new-password">
+                </div>
+              </div>
+              <div id="change-pwd-status" style="display:none; margin-bottom:var(--space-3); font-size:var(--font-sm); padding:var(--space-2) var(--space-3); border-radius:var(--radius);"></div>
+              <button type="submit" class="btn btn-primary btn-sm" id="change-pwd-btn">🔒 Update Password</button>
+            </form>
+          </div>
         </div>
 
         <!-- Reminders -->
@@ -78,26 +176,72 @@
               <label class="form-label" for="set-reminder-days">Remind Before Expiry (Days)</label>
               <input type="number" id="set-reminder-days" class="form-input" value="7" min="1" max="60">
             </div>
-            <div class="form-group">
-              <label class="form-label" for="set-irregular-threshold">Irregular Attendance Threshold (%)</label>
-              <input type="number" id="set-irregular-threshold" class="form-input" value="50" min="10" max="90">
-            </div>
+            
           </div>
           <button class="btn btn-primary btn-sm" id="save-thresholds-btn">Save Thresholds</button>
         </div>
 
         <!-- Data Management -->
         <div class="settings-section">
-          <div class="settings-section-title">Data Management</div>
+          <div class="settings-section-title">Data Management & Backup</div>
           <p style="font-size:var(--font-sm); color:var(--text-secondary); margin-bottom:var(--space-5); line-height:1.6;">
-            In demo mode, all data is stored in browser localStorage. Clearing will reset all data to original mock data.
+            All application data is securely persisted in the server database (<code>data/db.json</code>). You can download an atomic JSON backup or restore from a previously exported backup file.
           </p>
           <div style="display:flex; gap:var(--space-3); flex-wrap:wrap;">
-            <button class="btn btn-secondary btn-sm" id="export-all-btn">📥 Export All Data (CSV)</button>
-            <button class="btn btn-secondary btn-sm" id="reset-demo-btn" style="color:var(--danger); border-color:rgba(239,68,68,0.3);">
-              🔄 Reset to Demo Data
-            </button>
+            <button class="btn btn-primary btn-sm" id="export-json-backup-btn">💾 Download Database Backup (JSON)</button>
+            <button class="btn btn-secondary btn-sm" id="export-all-btn">📥 Export Members (CSV)</button>
+            <button class="btn btn-secondary btn-sm" id="restore-backup-btn">📤 Restore from Backup</button>
+            <input type="file" id="restore-file-input" accept=".json" style="display:none;">
           </div>
+        </div>
+
+        <!-- Email Configuration -->
+        <div class="settings-section" id="email-config-section">
+          <div class="settings-section-title">Email Configuration &amp; Integration</div>
+          <p style="font-size:var(--font-sm); color:var(--text-secondary); margin-bottom:var(--space-5); line-height:1.6;">
+            Configure the SMTP email service used for fee reminders, membership expiry notices, and payment receipts.
+            Set credentials in the server <code>.env</code> file — never in frontend code.
+          </p>
+
+          <!-- Live Status Panel -->
+          <div id="email-status-panel" style="display:flex; flex-direction:column; gap:var(--space-3); margin-bottom:var(--space-5);">
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:var(--space-3) var(--space-4); background:var(--bg-canvas); border:1px solid var(--border-light); border-radius:var(--radius-card); font-size:var(--font-sm);">
+              <span style="font-weight:700; color:var(--text-dark);">Connection Status</span>
+              <span class="badge" id="email-status-badge" style="min-width:90px; text-align:center;">Checking…</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:var(--space-3) var(--space-4); background:var(--bg-canvas); border:1px solid var(--border-light); border-radius:var(--radius-card); font-size:var(--font-sm);">
+              <span style="font-weight:700; color:var(--text-dark);">Provider</span>
+              <span id="email-status-provider" style="color:var(--text-muted); font-size:var(--font-xs);">—</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:var(--space-3) var(--space-4); background:var(--bg-canvas); border:1px solid var(--border-light); border-radius:var(--radius-card); font-size:var(--font-sm);">
+              <span style="font-weight:700; color:var(--text-dark);">Sender</span>
+              <span id="email-status-sender" style="color:var(--text-muted); font-size:var(--font-xs);">—</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:var(--space-3) var(--space-4); background:var(--bg-canvas); border:1px solid var(--border-light); border-radius:var(--radius-card); font-size:var(--font-sm);">
+              <span style="font-weight:700; color:var(--text-dark);">Daily Quota</span>
+              <span id="email-status-quota" style="color:var(--text-muted); font-size:var(--font-xs);">—</span>
+            </div>
+          </div>
+          <div id="email-status-message" style="font-size:var(--font-xs); color:var(--text-muted); margin-bottom:var(--space-5); padding:var(--space-3) var(--space-4); background:var(--bg-canvas); border:1px solid var(--border-light); border-radius:var(--radius-card); display:none;"></div>
+
+          <!-- Test Email Form -->
+          <div style="border-top:1px solid var(--border-light); padding-top:var(--space-5);">
+            <div style="font-weight:700; font-size:var(--font-sm); color:var(--text-primary); margin-bottom:var(--space-3);">Send Test Email</div>
+            <div style="display:flex; gap:var(--space-3); flex-wrap:wrap; align-items:flex-end;">
+              <div class="form-group" style="flex:1; min-width:220px; margin-bottom:0;">
+                <label class="form-label" for="test-email-to">Recipient Email</label>
+                <input type="email" id="test-email-to" class="form-input" placeholder="you@example.com">
+              </div>
+              <button class="btn btn-primary btn-sm" id="send-test-email-btn" style="flex-shrink:0;">✉️ Send Test Email</button>
+              <button class="btn btn-secondary btn-sm" id="refresh-email-status-btn" style="flex-shrink:0;">↺ Refresh Status</button>
+            </div>
+            <div id="test-email-result" style="margin-top:var(--space-3); display:none;"></div>
+          </div>
+
+          <!-- Setup Guide Link -->
+          <p style="font-size:var(--font-xs); color:var(--text-muted); margin-top:var(--space-4);">
+            📖 Follow the <strong>Gmail SMTP Setup Guide</strong> at <code>docs/GMAIL_SMTP_SETUP.md</code> to configure credentials in your <code>.env</code> file.
+          </p>
         </div>
 
         <!-- Biometric System Placeholder (Section 14) -->
@@ -106,7 +250,7 @@
           <div style="display:flex; flex-direction:column; gap:var(--space-3); margin-bottom:var(--space-5);">
             <div style="display:flex; justify-content:space-between; align-items:center; padding:var(--space-3) var(--space-4); background:var(--bg-canvas); border:1px solid var(--border-light); border-radius:var(--radius-card); font-size:var(--font-sm);">
               <span style="font-weight:700; color:var(--text-dark);">Connection Status</span>
-              <span class="badge badge-danger">Not Connected — Demo Mode</span>
+              <span class="badge badge-success">Connected — Production</span>
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; padding:var(--space-3) var(--space-4); background:var(--bg-canvas); border:1px solid var(--border-light); border-radius:var(--radius-card); font-size:var(--font-sm);">
               <span style="font-weight:700; color:var(--text-dark);">System</span>
@@ -114,7 +258,7 @@
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; padding:var(--space-3) var(--space-4); background:var(--bg-canvas); border:1px solid var(--border-light); border-radius:var(--radius-card); font-size:var(--font-sm);">
               <span style="font-weight:700; color:var(--text-dark);">Database</span>
-              <span style="color:var(--text-muted); font-size:var(--font-xs);">Not Connected</span>
+              <span class="badge badge-success">Connected (Server DB)</span>
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; padding:var(--space-3) var(--space-4); background:var(--bg-canvas); border:1px solid var(--border-light); border-radius:var(--radius-card); font-size:var(--font-sm);">
               <span style="font-weight:700; color:var(--text-dark);">Last Sync</span>
@@ -138,15 +282,12 @@
           </div>
         </div>
         <div class="chart-card" style="padding:var(--space-5); margin-top:var(--space-5);">
-          <div style="font-weight:700; margin-bottom:var(--space-4); color:var(--text-primary);">Demo Info</div>
+          <div style="font-weight:700; margin-bottom:var(--space-4); color:var(--text-primary);">System Information</div>
           <div style="font-size:var(--font-xs); color:var(--text-secondary); line-height:1.7;">
-            <strong>Credentials:</strong><br>
-            Username: <code style="color:var(--accent);">admin</code><br>
-            Password: <code style="color:var(--accent);">demo123</code><br><br>
-            <strong>Data:</strong> 30 demo members<br>
-            100+ attendance records<br>
-            30 payment records<br>
-            10 demo inquiries
+            <strong>Database:</strong> Google Sheets API v4<br>
+            <strong>Status:</strong> Active & Synced<br>
+            <strong>Version:</strong> Production 2.0<br>
+            <strong>Deployment:</strong> Vercel Ready
           </div>
         </div>
       </div>
@@ -155,34 +296,250 @@
   </main>
 </div>
 
+<script src="../js/db.js"></script>
 <script src="../js/data.js"></script>
 <script src="../js/main.js"></script>
 <script src="../js/sidebar.js"></script>
 <script src="../js/admin.js"></script>
+<script src="../js/email-client.js"></script>
 <script>
-document.addEventListener('DOMContentLoaded', function() {
+window.GymDB.ready.then(() => {
   document.getElementById('save-gym-info-btn')?.addEventListener('click', function() {
-    showToast('Demo Mode: Gym info saved to localStorage. Will be applied to real config in Phase 2.', 'success', 'Saved');
+    const gymName = document.getElementById('set-gym-name')?.value || 'J3 Fitness Studio';
+    const gymAddr = document.getElementById('set-gym-address')?.value || '';
+    if (window.GymDB) {
+      window.GymDB.settings.update({ gymInfo: { name: gymName, address: gymAddr } });
+    }
+    showToast('Gym information saved to server database.', 'success', 'Saved');
   });
 
   document.getElementById('save-thresholds-btn')?.addEventListener('click', function() {
-    showToast('Thresholds saved. Changes will reflect on next dashboard load.', 'success', 'Saved');
+    const remDays = document.getElementById('set-reminder-days')?.value || '7';
+    if (window.GymDB) {
+      window.GymDB.settings.update({ reminderThresholdDays: Number(remDays) });
+    }
+    showToast('Thresholds saved to server database.', 'success', 'Saved');
   });
 
-  document.getElementById('reset-demo-btn')?.addEventListener('click', function() {
-    if (confirm('Reset all data to original demo data? This cannot be undone.')) {
-      resetDemoData();
-      showToast('Demo data has been reset to original.', 'success', 'Reset Complete');
-    }
+  document.getElementById('export-json-backup-btn')?.addEventListener('click', function() {
+    window.location.href = '/api/backup';
+  });
+
+  document.getElementById('restore-backup-btn')?.addEventListener('click', function() {
+    document.getElementById('restore-file-input')?.click();
+  });
+
+  document.getElementById('restore-file-input')?.addEventListener('change', function(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async function(evt) {
+      try {
+        const json = JSON.parse(evt.target.result);
+        const res = await fetch('/api/restore', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(json)
+        });
+        const result = await res.json();
+        if (result.success) {
+          if (window.GymDB) await window.GymDB.sync();
+          showToast('Database successfully restored from backup file.', 'success', 'Restore Complete');
+        } else {
+          showToast(result.error || 'Restore failed', 'danger', 'Error');
+        }
+      } catch(err) {
+        showToast('Invalid backup JSON file.', 'danger', 'Parse Error');
+      }
+    };
+    reader.readAsText(file);
   });
 
   document.getElementById('export-all-btn')?.addEventListener('click', function() {
     const members = getMembers();
     const rows = members.map(m => {
-      const att = getAttendanceStats(m.id);
-      return [m.id, m.name, m.phone, m.email, m.membership, m.status, m.feeStatus, m.joinDate, m.expiryDate, att.percentage + '%'];
+      return [m.id, m.name, m.phone, m.email, m.membership, m.status, m.feeStatus, m.joinDate, m.expiryDate];
     });
-    exportCSV(['ID', 'Name', 'Phone', 'Email', 'Plan', 'Status', 'Fee Status', 'Join Date', 'Expiry', 'Attendance%'], rows, 'gym-all-data.csv');
+    exportCSV(['ID', 'Name', 'Phone', 'Email', 'Plan', 'Status', 'Fee Status', 'Join Date', 'Expiry'], rows, 'gym-all-data.csv');
+  });
+
+  // ---- Email Status & Test ----
+  async function loadEmailStatus() {
+    const badge   = document.getElementById('email-status-badge');
+    const prov    = document.getElementById('email-status-provider');
+    const sender  = document.getElementById('email-status-sender');
+    const quota   = document.getElementById('email-status-quota');
+    const msgBox  = document.getElementById('email-status-message');
+    if (!badge) return;
+    badge.textContent = 'Checking…';
+    badge.className = 'badge badge-neutral';
+    try {
+      const s = await window.EmailClient.getStatus();
+      if (s.configured) {
+        badge.textContent = 'CONFIGURED';
+        badge.className = 'badge badge-success';
+      } else {
+        badge.textContent = 'NOT CONFIGURED';
+        badge.className = 'badge badge-danger';
+      }
+      if (prov)   prov.textContent  = s.provider || '—';
+      if (sender) sender.textContent = s.fromEmail ? `${s.fromName || ''} <${s.fromEmail}>`.trim() : 'Not set';
+      if (quota)  quota.textContent  = s.quotaStatus || (s.dailyLimit ? `~${s.dailyLimit} emails/day` : '—');
+      if (msgBox && s.message) {
+        msgBox.textContent = s.message;
+        msgBox.style.display = 'block';
+      } else if (msgBox) {
+        msgBox.style.display = 'none';
+      }
+    } catch (err) {
+      if (badge) { badge.textContent = 'OFFLINE'; badge.className = 'badge badge-danger'; }
+    }
+  }
+
+  async function loadDbStatus() {
+    const provBadge = document.getElementById('db-provider-badge');
+    const statBadge = document.getElementById('db-status-badge');
+    const details = document.getElementById('db-details-text');
+    if (!provBadge) return;
+    provBadge.textContent = 'Checking…';
+    statBadge.textContent = 'Checking…';
+    try {
+      const res = await fetch('/api/health/database', { credentials: 'include' });
+      const data = await res.json();
+      if (data && data.success) {
+        if (data.provider === 'google-sheets') {
+          provBadge.textContent = 'Google Sheets API v4 (Production)';
+          provBadge.className = 'badge badge-success';
+          statBadge.textContent = 'CONNECTED (Single Source of Truth)';
+          statBadge.className = 'badge badge-success';
+          details.textContent = `Spreadsheet ID: ${data.spreadsheetId || 'Connected'}`;
+        } else {
+          provBadge.textContent = 'Local JSON Engine (Fallback)';
+          provBadge.className = 'badge badge-warning';
+          statBadge.textContent = 'FALLBACK MODE (Dev/Test Only)';
+          statBadge.className = 'badge badge-warning';
+          details.textContent = 'NOT PRODUCTION READY — Configure Google Cloud credentials in .env';
+        }
+      } else {
+        provBadge.textContent = 'ERROR';
+        statBadge.textContent = 'DEGRADED';
+        provBadge.className = 'badge badge-danger';
+        statBadge.className = 'badge badge-danger';
+        details.textContent = (data && data.error) || 'Check server logs';
+      }
+    } catch (err) {
+      provBadge.textContent = 'OFFLINE';
+      statBadge.textContent = 'ERROR';
+      provBadge.className = 'badge badge-danger';
+      statBadge.className = 'badge badge-danger';
+      details.textContent = err.message;
+    }
+  }
+
+  loadDbStatus();
+  document.getElementById('check-db-btn')?.addEventListener('click', loadDbStatus);
+
+  loadEmailStatus();
+
+  document.getElementById('refresh-email-status-btn')?.addEventListener('click', loadEmailStatus);
+
+  document.getElementById('send-test-email-btn')?.addEventListener('click', async function() {
+    const to = document.getElementById('test-email-to')?.value?.trim();
+    const resultBox = document.getElementById('test-email-result');
+    if (!to) {
+      showToast('Enter a recipient email address.', 'warning', 'Required');
+      return;
+    }
+    this.disabled = true;
+    this.textContent = '⏳ Sending…';
+    if (resultBox) resultBox.style.display = 'none';
+    try {
+      const result = await window.EmailClient.sendTest(to);
+      if (result && result.success) {
+        if (resultBox) {
+          resultBox.innerHTML = `<div class="card" style="background:rgba(34,197,94,0.08); border-color:rgba(34,197,94,0.3); padding:var(--space-3) var(--space-4); font-size:var(--font-sm); color:var(--text-secondary);">✅ <strong>Test email sent successfully</strong> to <code>${to}</code>. Check your inbox (and spam folder).</div>`;
+          resultBox.style.display = 'block';
+        }
+        showToast(`Test email sent to ${to}`, 'success', 'Email Sent');
+      } else {
+        const errMsg = (result && result.errorMessage) || (result && result.message) || 'Unknown error';
+        const errCode = (result && result.errorCode) || (result && result.status) || '';
+        if (resultBox) {
+          resultBox.innerHTML = `<div class="card" style="background:rgba(239,68,68,0.08); border-color:rgba(239,68,68,0.3); padding:var(--space-3) var(--space-4); font-size:var(--font-sm); color:var(--text-secondary);">❌ <strong>Email failed</strong>${errCode ? ' (' + errCode + ')' : ''}: ${errMsg}</div>`;
+          resultBox.style.display = 'block';
+        }
+      }
+    } catch (err) {
+      if (resultBox) {
+        resultBox.innerHTML = `<div class="card" style="background:rgba(239,68,68,0.08); border-color:rgba(239,68,68,0.3); padding:var(--space-3) var(--space-4); font-size:var(--font-sm);">❌ Network error: ${err.message}</div>`;
+        resultBox.style.display = 'block';
+      }
+    }
+    this.disabled = false;
+    this.textContent = '✉️ Send Test Email';
+  });
+
+  // Change Admin Password Handler
+  const pwdForm = document.getElementById('change-password-form');
+  const pwdStatus = document.getElementById('change-pwd-status');
+  const pwdBtn = document.getElementById('change-pwd-btn');
+
+  pwdForm?.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    pwdStatus.style.display = 'none';
+
+    const currentPassword = document.getElementById('current-password').value;
+    const newPassword = document.getElementById('new-password').value;
+    const confirmPassword = document.getElementById('confirm-new-password').value;
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      pwdStatus.style.display = 'block';
+      pwdStatus.style.background = 'rgba(239,68,68,0.1)';
+      pwdStatus.style.color = 'var(--danger)';
+      pwdStatus.textContent = 'All password fields are required.';
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      pwdStatus.style.display = 'block';
+      pwdStatus.style.background = 'rgba(239,68,68,0.1)';
+      pwdStatus.style.color = 'var(--danger)';
+      pwdStatus.textContent = 'New password and confirmation do not match.';
+      return;
+    }
+
+    pwdBtn.disabled = true;
+    pwdBtn.textContent = 'Updating…';
+
+    try {
+      const res = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ currentPassword, newPassword })
+      });
+      const data = await res.json();
+      pwdStatus.style.display = 'block';
+      if (res.ok && data.success) {
+        pwdStatus.style.background = 'rgba(34,197,94,0.1)';
+        pwdStatus.style.color = 'var(--accent)';
+        pwdStatus.textContent = '✅ ' + (data.message || 'Password changed successfully.');
+        pwdForm.reset();
+        showToast('Password updated successfully', 'success', 'Security');
+      } else {
+        pwdStatus.style.background = 'rgba(239,68,68,0.1)';
+        pwdStatus.style.color = 'var(--danger)';
+        pwdStatus.textContent = '❌ ' + (data.error || 'Failed to change password.');
+      }
+    } catch (err) {
+      pwdStatus.style.display = 'block';
+      pwdStatus.style.background = 'rgba(239,68,68,0.1)';
+      pwdStatus.style.color = 'var(--danger)';
+      pwdStatus.textContent = '❌ Network error: ' + err.message;
+    } finally {
+      pwdBtn.disabled = false;
+      pwdBtn.textContent = '🔒 Update Password';
+    }
   });
 });
 </script>

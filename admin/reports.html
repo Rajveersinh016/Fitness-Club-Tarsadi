@@ -8,6 +8,13 @@
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/admin.css">
   <link rel="stylesheet" href="../css/responsive.css">
+  <style id="auth-shield">body { display: none !important; }</style>
+  <script>
+    if (window.location.protocol === 'file:') {
+      document.documentElement.innerHTML = '<body style="background:#0E100F;color:#EF4444;font-family:sans-serif;padding:40px;text-align:center;"><h2>Direct file:// protocol access is blocked for security.</h2><p style="color:#A1A1AA;">Please run the backend server and open <a href="http://localhost:5000/admin/login.html" style="color:#C8F536;">http://localhost:5000/admin/login.html</a></p></body>';
+      window.stop();
+    }
+  </script>
 </head>
 <body class="admin-body">
 
@@ -28,7 +35,7 @@
 
     <div class="sidebar-section-label">MEMBERS</div>
     <a href="members.html"    class="sidebar-item" id="nav-members">Members</a>
-    <a href="attendance.html" class="sidebar-item" id="nav-attendance">Attendance</a>
+    <a href="plans.html"      class="sidebar-item" id="nav-plans">Plans & Pricing</a>
 
     <div class="sidebar-section-label">FINANCE</div>
     <a href="fees.html"       class="sidebar-item" id="nav-fees">Fees & Pending</a>
@@ -64,10 +71,10 @@
   <header class="admin-topbar" role="banner">
     <div class="topbar-left">
       <button class="topbar-menu-btn" id="topbar-menu-btn" aria-label="Open sidebar">☰</button>
-      <div><div class="topbar-title">Monthly Reports</div><div class="topbar-subtitle">Insights and analytics — Demo Data</div></div>
+      <div><div class="topbar-title">Monthly Reports</div><div class="topbar-subtitle">Insights and analytics</div></div>
     </div>
     <div class="topbar-right">
-      <div class="demo-badge" role="status"><span class="demo-dot" aria-hidden="true"></span>DEMO MODE</div>
+      
     </div>
   </header>
 
@@ -93,11 +100,11 @@
     </div>
 
     <!-- KPIs -->
-    <div class="report-stats-row" id="report-stats">
+    <div class="mini-stats-grid report-kpi-row" id="report-stats">
       <div class="mini-stat"><div class="mini-stat-value" id="rep-collected" style="color:var(--success);">—</div><div class="mini-stat-label">Revenue Collected</div></div>
       <div class="mini-stat"><div class="mini-stat-value" id="rep-pending" style="color:var(--warning);">—</div><div class="mini-stat-label">Outstanding Dues</div></div>
       <div class="mini-stat"><div class="mini-stat-value" id="rep-new" style="color:var(--info);">—</div><div class="mini-stat-label">New Members</div></div>
-      <div class="mini-stat"><div class="mini-stat-value" id="rep-att" style="color:var(--accent);">—</div><div class="mini-stat-label">Avg Daily Attendance</div></div>
+      
     </div>
 
     <!-- Charts -->
@@ -107,8 +114,8 @@
         <div class="chart-svg-container"><svg id="rep-revenue-chart" class="chart-svg" height="200" aria-label="Revenue line chart"></svg></div>
       </div>
       <div class="chart-card">
-        <div class="chart-header"><div><div class="chart-title">Attendance Trend</div><div class="chart-subtitle">Monthly attendance count</div></div></div>
-        <div class="chart-svg-container"><svg id="rep-att-chart" class="chart-svg" height="200" aria-label="Attendance chart"></svg></div>
+        <div class="chart-header"><div><div class="chart-title">Member Status Overview</div><div class="chart-subtitle">Active vs Expired vs Pending</div></div></div>
+    <div id="rep-status-chart" style="height:200px; display:flex; align-items:center; justify-content:space-around; padding:20px;"></div>
       </div>
     </div>
 
@@ -123,13 +130,13 @@
       </div>
     </div>
 
-    <!-- Top Members by Attendance -->
+    <!-- Recent Member Registrations -->
     <div class="data-table-wrapper" style="margin-bottom: var(--space-5);">
-      <div class="data-table-header"><div class="data-table-title">Top Members by Attendance</div></div>
+      <div class="data-table-header"><div class="data-table-title">Recent Member Registrations</div></div>
       <div class="table-responsive">
         <table>
-          <thead><tr><th>Rank</th><th>Member</th><th>Plan</th><th>Days Present</th><th>Attendance %</th></tr></thead>
-          <tbody id="top-att-tbody"></tbody>
+          <thead><tr><th>ID</th><th>Member</th><th>Plan</th><th>Join Date</th><th>Status</th></tr></thead>
+          <tbody id="recent-reg-tbody"></tbody>
         </table>
       </div>
     </div>
@@ -146,16 +153,31 @@
     </div>
 
     <div style="font-size: var(--font-xs); color: var(--text-muted); text-align: center; padding: var(--space-4); margin-top: var(--space-4);">
-      ⚠️ Demo Mode: All report data is generated from synthetic demo data. Real reports will use actual gym data after Phase 2 backend integration.
+      
     </div>
   </main>
 </div>
 
+<script src="../js/db.js"></script>
 <script src="../js/data.js"></script>
 <script src="../js/main.js"></script>
 <script src="../js/admin.js"></script>
 <script>
-document.addEventListener('DOMContentLoaded', function() {
+window.GymDB.ready.then(() => {
+  // Populate dynamic months in selector
+  const monthSelect = document.getElementById('report-month');
+  if (monthSelect) {
+    const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const curDate = new Date();
+    monthSelect.innerHTML = '';
+    for (let i = 0; i < 6; i++) {
+      const d = new Date(curDate.getFullYear(), curDate.getMonth() - i, 1);
+      const opt = document.createElement('option');
+      opt.value = d.getMonth() + 1;
+      opt.textContent = `${monthNames[d.getMonth()]} ${d.getFullYear()}${i === 0 ? ' (Current)' : ''}`;
+      monthSelect.appendChild(opt);
+    }
+  }
   const members  = getMembers();
   const payments = getPayments();
 
@@ -164,13 +186,10 @@ document.addEventListener('DOMContentLoaded', function() {
   const pending  = payments.filter(p => p.status !== 'Paid');
   const paidAmt  = paid.reduce((s, p) => s + p.amount, 0);
   const pendAmt  = pending.reduce((s, p) => s + p.amount, 0);
-  const newMems  = members.filter(m => m.joinDate >= '2026-08-01').length;
-  const avgAtt   = Math.round(getWeeklyAttendanceData().values.reduce((s, v) => s + v, 0) / 7);
-
-  document.getElementById('rep-collected').textContent = formatCurrency(paidAmt);
-  document.getElementById('rep-pending').textContent   = formatCurrency(pendAmt);
-  document.getElementById('rep-new').textContent       = newMems;
-  document.getElementById('rep-att').textContent       = avgAtt + '/day';
+  const now = new Date();
+  const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+  const newMems  = members.filter(m => m.joinDate >= firstOfMonth).length;
+  
 
   // Charts
   setTimeout(() => {
@@ -178,11 +197,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const adSvg = document.getElementById('rep-revenue-chart');
     if (adSvg) drawLineChart(adSvg, rd.collected, rd.months, { width: adSvg.parentElement.offsetWidth || 500 });
 
-    const attSvg = document.getElementById('rep-att-chart');
-    if (attSvg) {
-      const ad = getMonthlyAttendanceData();
-      drawBarChart(attSvg, ad.values, ad.months, { width: attSvg.parentElement.offsetWidth || 500 });
-    }
+    
   }, 150);
 
   // Plan breakdown
@@ -206,31 +221,24 @@ document.addEventListener('DOMContentLoaded', function() {
     `).join('');
   }
 
-  // Top attendance
-  const sortedByAtt = members
-    .map(m => ({ ...m, ...getAttendanceStats(m.id) }))
-    .sort((a, b) => b.percentage - a.percentage)
-    .slice(0, 10);
-
-  const attTbody = document.getElementById('top-att-tbody');
-  if (attTbody) {
-    attTbody.innerHTML = sortedByAtt.map((m, i) => `
+  // Recent registrations
+  const recentMems = [...members].sort((a, b) => (b.joinDate || '').localeCompare(a.joinDate || '')).slice(0, 8);
+  const regTbody = document.getElementById('recent-reg-tbody');
+  if (regTbody) {
+    regTbody.innerHTML = recentMems.length === 0
+      ? `<tr><td colspan="5"><div class="empty-state"><span class="empty-state-icon">📋</span><h3>No Registrations Found</h3></div></td></tr>`
+      : recentMems.map(m => `
       <tr>
-        <td><strong style="color:${i < 3 ? 'var(--accent)' : 'inherit'};">#${i+1}</strong></td>
+        <td style="font-family:monospace; font-size:var(--font-xs); color:var(--text-muted);">${m.id}</td>
         <td>
           <div class="member-cell">
             <div class="member-avatar" aria-hidden="true">${getInitials(m.name)}</div>
-            <div><div class="member-name">${m.name}</div><div class="member-id">${m.id}</div></div>
+            <div><div class="member-name">${m.name}</div><div class="member-id">${m.email || '—'}</div></div>
           </div>
         </td>
-        <td><span class="badge badge-neutral">${m.membership}</span></td>
-        <td>${m.present}</td>
-        <td>
-          <div style="display:flex; align-items:center; gap:var(--space-2);">
-            <div class="att-bar" style="width:60px; margin:0;"><div class="att-bar-fill" style="width:${m.percentage}%;"></div></div>
-            <strong>${m.percentage}%</strong>
-          </div>
-        </td>
+        <td><span class="badge badge-neutral">${m.membership || 'Monthly'}</span></td>
+        <td>${formatDate(m.joinDate)}</td>
+        <td><span class="badge badge-${m.status === 'Active' ? 'success' : 'warning'}">${m.status}</span></td>
       </tr>
     `).join('');
   }
@@ -263,11 +271,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
   document.getElementById('export-report-btn')?.addEventListener('click', function() {
     const rows = members.map(m => {
-      const att = getAttendanceStats(m.id);
       const pay = paid.filter(p => p.memberId === m.id).reduce((s, p) => s + p.amount, 0);
-      return [m.id, m.name, m.membership, m.status, m.feeStatus, m.joinDate, m.expiryDate, att.percentage + '%', formatCurrency(pay)];
+      return [m.id, m.name, m.membership, m.status, m.feeStatus, m.joinDate, m.expiryDate, formatCurrency(pay)];
     });
-    exportCSV(['ID', 'Name', 'Plan', 'Status', 'Fee Status', 'Join Date', 'Expiry', 'Attendance%', 'Amount Paid'], rows, 'gym-report.csv');
+    exportCSV(['ID', 'Name', 'Plan', 'Status', 'Fee Status', 'Join Date', 'Expiry', 'Amount Paid'], rows, 'gym-report.csv');
   });
 });
 </script>

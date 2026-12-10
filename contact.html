@@ -179,6 +179,7 @@
 
 <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="false"></div>
 
+<script src="js/db.js"></script>
 <script src="js/data.js"></script>
 <script src="js/main.js"></script>
 <script src="js/navigation.js"></script>
@@ -203,25 +204,35 @@ document.addEventListener('DOMContentLoaded', function() {
 
     btn.textContent = 'Submitting…'; btn.disabled = true;
 
-    setTimeout(function() {
-      const inquiries = getInquiries();
-      const newId = 'INQ' + String(inquiries.length + 1).padStart(3, '0');
-      inquiries.push({
-        id: newId,
-        name,
-        phone,
-        email: document.getElementById('contact-email').value.trim(),
-        plan:  document.getElementById('contact-plan').value || 'Not specified',
-        message,
-        date: new Date().toISOString().split('T')[0],
-        status: 'New',
-        notes: '',
-      });
-      saveInquiries(inquiries);
+    const payload = {
+      name,
+      phone,
+      email: document.getElementById('contact-email').value.trim(),
+      plan:  document.getElementById('contact-plan').value || 'General Inquiry',
+      message
+    };
 
-      form.reset();
-      document.getElementById('form-success').style.display = 'block';
-      btn.textContent = 'Send Enquiry'; btn.disabled = false;
+    fetch('/api/inquiries', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (data && data.success) {
+        form.reset();
+        document.getElementById('form-success').style.display = 'block';
+      } else {
+        alert(data.error || 'Failed to submit inquiry. Please try again.');
+      }
+    })
+    .catch(err => {
+      alert('Unable to reach server. Please check your network connection.');
+    })
+    .finally(() => {
+      btn.textContent = 'Send Enquiry';
+      btn.disabled = false;
+    });
 
       window.scrollTo({ top: document.getElementById('form-success').offsetTop - 100, behavior: 'smooth' });
     }, 600);

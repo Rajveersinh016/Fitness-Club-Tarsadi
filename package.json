@@ -1,0 +1,26 @@
+{
+  "name": "j3-fitness-studio",
+  "version": "1.0.0",
+  "description": "J3 Fitness Studio — Gym Management System",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node server/tests/test-suite.js",
+    "init:sheets": "node scripts/initialize-google-sheet.js",
+    "migrate:data": "node scripts/migrate-existing-data.js",
+    "admin:create": "node scripts/create-admin.js"
+  },
+  "dependencies": {
+    "axios": "^1.7.7",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0",
+    "express-rate-limit": "^8.7.4",
+    "googleapis": "^190.0.0",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "nodemailer": "^10.6.1"
+  }
+}

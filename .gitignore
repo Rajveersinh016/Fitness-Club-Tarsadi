@@ -25,3 +25,27 @@ yarn-error.log*
 .gemini/
 .agents/
 brain/
+
+# Environment & credential files
+.env
+.env.*
+!.env.example
+server/.env
+server/.env.*
+server/config/google-service-account*.json
+google-service-account*.json
+data/*.json
+!data/test-users.example.json
+data/*.tmp
+*.tmp
+*.key
+*.pem
+service-account*.json
+credentials*.json
+screenshots/
+
+# Temporary backups & scratch files
+backup_pre_migration/
+scratch/
+
+

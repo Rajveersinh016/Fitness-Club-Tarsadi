@@ -84,7 +84,7 @@ The application uses an athletic, high-contrast dark color palette:
 
 ### 1. Login Screen (`admin/login.html`)
 - Secure portal entry point.
-- Default Admin Credentials: Username: `admin` | Password: `demo123`.
+- Default Admin Credentials: Username: `admin` | Password: `Admin@J3Studio2026!` (Configurable in Settings).
 
 ### 2. Admin Dashboard (`admin/dashboard.html`)
 - **KPI Summary Cards**:
@@ -204,7 +204,7 @@ Fitness Club Gym/
    Navigate to:
    [http://localhost:5500/admin/login.html](http://localhost:5500/admin/login.html)
    - **Username**: `admin`
-   - **Password**: `demo123`
+   - **Password**: `Admin@J3Studio2026!`
 
 ---
 

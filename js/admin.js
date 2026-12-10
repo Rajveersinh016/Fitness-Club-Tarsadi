@@ -1,17 +1,48 @@
 /**
- * ADMIN LAYOUT — Sidebar toggle, auth guard, active link, ESC key support
+ * J3 Fitness Studio — Admin Layout Controller
+ * Handles sidebar drawer, responsive gestures, backend auth verification,
+ * dynamic user profile rendering, and active page highlighting.
  */
 'use strict';
 
-document.addEventListener('DOMContentLoaded', function() {
-  // Auth guard
-  if (typeof isAuthenticated !== 'undefined' && !isAuthenticated()) {
-    window.location.href = 'login.html';
-    return;
+// Back/Forward cache protection
+window.addEventListener('pageshow', function(event) {
+  if (event.persisted) {
+    window.location.reload();
+  }
+});
+
+document.addEventListener('DOMContentLoaded', async function() {
+  const isLoginPage = window.location.pathname.endsWith('login.html');
+
+  // Verify backend authentication
+  if (!isLoginPage) {
+    const user = await checkAuthSession();
+    if (!user) {
+      document.documentElement.innerHTML = '';
+      sessionStorage.clear();
+      window.location.replace('login.html');
+      return;
+    }
+
+    // Authenticated: reveal page by removing head shield
+    const shield = document.getElementById('auth-shield');
+    if (shield) shield.remove();
+
+    // Populate user profile info in sidebar
+    document.querySelectorAll('.admin-profile-name').forEach(el => {
+      el.textContent = user.fullName || user.username;
+    });
+    document.querySelectorAll('.admin-profile-role').forEach(el => {
+      el.textContent = user.role || 'Staff';
+    });
+    document.querySelectorAll('.admin-avatar').forEach(el => {
+      el.textContent = getInitials(user.fullName || user.username);
+    });
   }
 
   // Active sidebar link — highlight current page
-  const currentPage = window.location.pathname.split('/').pop();
+  const currentPage = window.location.pathname.split('/').pop() || 'dashboard.html';
   document.querySelectorAll('.sidebar-item').forEach(item => {
     const href = item.getAttribute('href') || '';
     if (href && href.includes(currentPage)) {
@@ -21,7 +52,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Mobile sidebar elements
   const menuBtn  = document.getElementById('topbar-menu-btn');
-  const sidebar  = document.getElementById('sidebar');
+  const sidebar  = document.getElementById('sidebar') || document.getElementById('sidebar-container');
   const overlay  = document.getElementById('sidebar-overlay');
   const closeBtn = document.getElementById('sidebar-close');
 
@@ -41,7 +72,6 @@ document.addEventListener('DOMContentLoaded', function() {
     if (!sidebar) return;
     sidebar.classList.remove('mobile-open');
     overlay?.classList.remove('show');
-    // Only restore body scroll if no modal is open
     if (!document.querySelector('.modal-backdrop.open')) {
       document.body.style.overflow = '';
     }
@@ -57,13 +87,9 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   });
 
-  // Overlay click to close
   overlay?.addEventListener('click', closeSidebar);
-
-  // Close button in sidebar header
   closeBtn?.addEventListener('click', closeSidebar);
 
-  // ESC key closes sidebar
   document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
       if (sidebar?.classList.contains('mobile-open')) {
@@ -72,7 +98,6 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   });
 
-  // Close sidebar on nav-item click on mobile (for same-page or anchor navigation)
   document.querySelectorAll('.sidebar-item').forEach(item => {
     item.addEventListener('click', function() {
       if (isMobile()) {
@@ -81,22 +106,18 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   });
 
-  // Close sidebar on viewport resize to desktop
   window.addEventListener('resize', function() {
     if (!isMobile()) {
       closeSidebar();
     }
   });
 
-  // Logout
+  // Logout handler
   document.querySelectorAll('[data-logout]').forEach(btn => {
-    btn.addEventListener('click', function() {
+    btn.addEventListener('click', async function(e) {
+      e.preventDefault();
       if (confirm('Are you sure you want to logout?')) {
-        if (typeof logout === 'function') logout();
-        else {
-          sessionStorage.removeItem('gym_admin_auth');
-          window.location.href = 'login.html';
-        }
+        await logout();
       }
     });
   });

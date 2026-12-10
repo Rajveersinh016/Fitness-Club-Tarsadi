@@ -8,6 +8,13 @@
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/admin.css">
   <link rel="stylesheet" href="../css/responsive.css">
+  <style id="auth-shield">body { display: none !important; }</style>
+  <script>
+    if (window.location.protocol === 'file:') {
+      document.documentElement.innerHTML = '<body style="background:#0E100F;color:#EF4444;font-family:sans-serif;padding:40px;text-align:center;"><h2>Direct file:// protocol access is blocked for security.</h2><p style="color:#A1A1AA;">Please run the backend server and open <a href="http://localhost:5000/admin/login.html" style="color:#C8F536;">http://localhost:5000/admin/login.html</a></p></body>';
+      window.stop();
+    }
+  </script>
 </head>
 <body class="admin-body">
 
@@ -28,7 +35,7 @@
 
     <div class="sidebar-section-label">MEMBERS</div>
     <a href="members.html"    class="sidebar-item" id="nav-members">Members</a>
-    <a href="attendance.html" class="sidebar-item" id="nav-attendance">Attendance</a>
+    <a href="plans.html"      class="sidebar-item" id="nav-plans">Plans & Pricing</a>
 
     <div class="sidebar-section-label">FINANCE</div>
     <a href="fees.html"       class="sidebar-item" id="nav-fees">Fees & Pending</a>
@@ -67,7 +74,7 @@
       <div><div class="topbar-title">Inquiries</div><div class="topbar-subtitle">Visitor inquiries from the website</div></div>
     </div>
     <div class="topbar-right">
-      <div class="demo-badge" role="status"><span class="demo-dot" aria-hidden="true"></span>DEMO MODE</div>
+      
     </div>
   </header>
 
@@ -129,19 +136,21 @@
     <div class="modal-body" id="inq-modal-body"></div>
     <div class="modal-footer">
       <button class="btn btn-secondary btn-sm" data-modal-close>Close</button>
-      <button class="btn btn-secondary btn-sm" id="inq-wa-btn">💬 WhatsApp</button>
+      <button class="btn btn-secondary btn-sm" id="inq-email-btn">✉️ Email</button>
       <button class="btn btn-primary btn-sm" id="inq-convert-btn">✅ Mark Converted</button>
     </div>
   </div>
 </div>
 
+<script src="../js/db.js"></script>
 <script src="../js/data.js"></script>
 <script src="../js/main.js"></script>
+<script src="../js/email-client.js"></script>
 <script src="../js/admin.js"></script>
 <script>
 let currentInqId = null;
 
-document.addEventListener('DOMContentLoaded', function() {
+window.GymDB.ready.then(() => {
   let inquiries = getInquiries();
 
   function renderStats() {
@@ -156,7 +165,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const tbody = document.getElementById('inq-tbody');
     const items = getInquiries().filter(i => {
       const matchStatus = filter === 'all' || i.status === filter;
-      const matchQ = !q || i.name.toLowerCase().includes(q) || i.phone.includes(q);
+      const matchQ = !q || ((i.name || '').toLowerCase().includes(q)) || ((i.phone || '').includes(q));
       return matchStatus && matchQ;
     });
 
@@ -168,23 +177,23 @@ document.addEventListener('DOMContentLoaded', function() {
     const statusCls = { New: 'info', Contacted: 'warning', Converted: 'success', Closed: 'neutral' };
     tbody.innerHTML = items.map(i => `
       <tr>
-        <td style="font-family:monospace; font-size:var(--font-xs);">${i.id}</td>
+        <td style="font-family:monospace; font-size:var(--font-xs);">${escapeHtml(i.id)}</td>
         <td>
           <div class="member-cell">
-            <div class="member-avatar" aria-hidden="true">${getInitials(i.name)}</div>
-            <div><div class="member-name">${i.name}</div>${i.email ? `<div class="member-id">${i.email}</div>` : ''}</div>
+            <div class="member-avatar" aria-hidden="true">${escapeHtml(getInitials(i.name))}</div>
+            <div><div class="member-name">${escapeHtml(i.name)}</div>${i.email ? `<div class="member-id">${escapeHtml(i.email)}</div>` : ''}</div>
           </div>
         </td>
-        <td>${i.phone}</td>
-        <td><span class="badge badge-neutral">${i.plan}</span></td>
+        <td>${escapeHtml(i.phone)}</td>
+        <td><span class="badge badge-neutral">${escapeHtml(i.plan)}</span></td>
         <td style="font-size:var(--font-sm);">${formatDate(i.date)}</td>
-        <td><span class="badge badge-${statusCls[i.status] || 'neutral'}">${i.status}</span></td>
+        <td><span class="badge badge-${statusCls[i.status] || 'neutral'}">${escapeHtml(i.status)}</span></td>
         <td>
           <div class="table-actions">
-            <button class="action-btn view" onclick="openInqModal('${i.id}')" title="View Details" aria-label="View inquiry from ${i.name}">👁</button>
-            <button class="action-btn whatsapp" onclick="openInqWhatsApp('${i.id}')" title="WhatsApp" aria-label="WhatsApp ${i.name}">💬</button>
+            <button class="action-btn view" onclick="openInqModal('${escapeHtml(i.id)}')" title="View Details" aria-label="View inquiry from ${escapeHtml(i.name)}">👁</button>
+            
             ${i.status !== 'Converted' && i.status !== 'Closed'
-              ? `<button class="action-btn" onclick="updateInqStatus('${i.id}', 'Contacted')" title="Mark Contacted" aria-label="Mark contacted">📞</button>`
+              ? `<button class="action-btn" onclick="updateInqStatus('${escapeHtml(i.id)}', 'Contacted')" title="Mark Contacted" aria-label="Mark contacted">📞</button>`
               : ''}
           </div>
         </td>
@@ -201,18 +210,18 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('inq-modal-body').innerHTML = `
       <div class="info-grid">
         ${[
-          ['Name',         i.name],
-          ['Phone',        i.phone],
-          ['Email',        i.email || '—'],
-          ['Plan Interest', i.plan],
+          ['Name',         escapeHtml(i.name)],
+          ['Phone',        escapeHtml(i.phone)],
+          ['Email',        escapeHtml(i.email || '—')],
+          ['Plan Interest', escapeHtml(i.plan)],
           ['Date',         formatDate(i.date)],
-          ['Status',       `<span class="badge badge-${statusCls[i.status]}">${i.status}</span>`],
-          ['Notes',        i.notes || 'No notes added.'],
+          ['Status',       `<span class="badge badge-${statusCls[i.status] || 'neutral'}">${escapeHtml(i.status)}</span>`],
+          ['Notes',        escapeHtml(i.notes || 'No notes added.')],
         ].map(([l, v]) => `<div class="info-item"><div class="info-item-label">${l}</div><div class="info-item-value">${v}</div></div>`).join('')}
       </div>
       <div style="margin-top: var(--space-5);">
         <label class="form-label" for="inq-message">Message from Visitor</label>
-        <div style="background:var(--bg-input); border:1px solid var(--border); border-radius:var(--radius); padding:var(--space-4); font-size:var(--font-sm); color:var(--text-secondary); line-height:1.6;">${i.message || '—'}</div>
+        <div style="background:var(--bg-input); border:1px solid var(--border); border-radius:var(--radius); padding:var(--space-4); font-size:var(--font-sm); color:var(--text-secondary); line-height:1.6;">${escapeHtml(i.message || '—')}</div>
       </div>
       <div style="margin-top: var(--space-5);">
         <label class="form-label" for="inq-notes-edit">Add / Edit Notes</label>
@@ -221,35 +230,94 @@ document.addEventListener('DOMContentLoaded', function() {
       </div>
     `;
 
-    document.getElementById('inq-wa-btn').onclick    = () => openInqWhatsApp(id);
-    document.getElementById('inq-convert-btn').onclick = () => updateInqStatus(id, 'Converted');
+    document.getElementById('inq-email-btn').onclick    = () => openInqEmail(id);
+    document.getElementById('inq-convert-btn').onclick = () => convertInquiry(id);
 
     openModal('inq-modal');
   };
 
-  window.openInqWhatsApp = function(id) {
+  window.openInqEmail = function(id) {
     const i = getInquiries().find(x => x.id === id);
     if (!i) return;
-    const msg = `Hello ${i.name},\n\nThank you for your interest in J3 Fitness Studio!\n\nYou enquired about our *${i.plan}* membership.\n\nWe'd love to have you visit our gym. Please feel free to drop by at your convenience.\n\nAddress: Shop No. 309–318, Shrddha Plaza, Tarsadi, Kosamba, Gujarat\n\n— J3 Fitness Studio Team`;
-    window.open(`https://wa.me/${i.phone}?text=${encodeURIComponent(msg)}`, '_blank');
+    if (!i.email) {
+      showToast('No email address provided by this inquiry.', 'warning', 'No Email');
+      return;
+    }
+    const subject = 'J3 Fitness Studio - Inquiry Follow-up';
+    const msg = `Dear ${i.name},\n\nThank you for your interest in J3 Fitness Studio!\n\nYou inquired about our ${i.plan} membership.\n\nWe'd love to have you visit our gym. Please feel free to drop by at your convenience.\n\nAddress: Shop No. 309–318, Shrddha Plaza, Tarsadi, Kosamba, Gujarat\n\n— J3 Fitness Studio Team`;
+    
+    if (!window.EmailClient) {
+      showToast('Email client not loaded.', 'danger', 'Error');
+      return;
+    }
+    const btn = document.getElementById('inq-email-btn');
+    const originalText = btn ? btn.textContent : '✉️ Email';
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Sending…'; }
+    window.EmailClient.send({
+        to: i.email,
+        subject: subject,
+        text: msg,
+        html: '<p>' + msg.replace(/\n/g, '<br>') + '</p>',
+        reminderType: 'CUSTOM'
+    }).then(result => {
+        if (result && result.success) showToast('Email sent to ' + i.email, 'success', 'Email Sent');
+        else showToast((result && result.errorMessage) || 'Email failed.', 'danger', 'Email Failed');
+    }).catch(err => showToast('Network error: ' + err.message, 'danger', 'Error')).finally(() => {
+        if (btn) { btn.disabled = false; btn.textContent = originalText; }
+    });
+    
   };
 
-  window.updateInqStatus = function(id, status) {
+  window.convertInquiry = async function(id) {
     const inqs = getInquiries();
-    const idx  = inqs.findIndex(x => x.id === id);
-    if (idx >= 0) { inqs[idx].status = status; saveInquiries(inqs); }
-    closeModal('inq-modal');
-    renderStats();
-    renderTable(document.getElementById('inq-filter').value, document.getElementById('inq-search').value.toLowerCase());
-    showToast(`Inquiry status updated to ${status}.`, 'success', 'Updated');
+    const i = inqs.find(x => x.id === id);
+    if (!i) return;
+    if (i.status === 'Converted') {
+      showToast('This inquiry has already been converted to a member.', 'info', 'Already Converted');
+      return;
+    }
+    const confirmed = confirm(`Convert "${i.name}" to an active Gym Member?\n\nThis will register them into the Member Directory with plan: ${i.plan}.`);
+    if (!confirmed) return;
+
+    const btn = document.getElementById('inq-convert-btn');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Converting…'; }
+
+    try {
+      const res = await window.GymDB.inquiries.convert(id, { plan: i.plan });
+      showToast(`Successfully converted ${i.name} to member!`, 'success', 'Converted');
+      closeModal('inq-modal');
+      renderStats();
+      renderTable(document.getElementById('inq-filter').value, document.getElementById('inq-search').value.toLowerCase());
+    } catch (err) {
+      showToast(err.message || 'Conversion failed.', 'danger', 'Error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '✅ Mark Converted'; }
+    }
   };
 
-  window.saveInqNotes = function(id) {
+  window.updateInqStatus = async function(id, status) {
+    if (status === 'Converted') {
+      return window.convertInquiry(id);
+    }
+    try {
+      await window.GymDB.inquiries.update(id, { status });
+      closeModal('inq-modal');
+      renderStats();
+      renderTable(document.getElementById('inq-filter').value, document.getElementById('inq-search').value.toLowerCase());
+      showToast(`Inquiry status updated to ${status}.`, 'success', 'Updated');
+    } catch (err) {
+      showToast('Failed to update status: ' + err.message, 'danger', 'Error');
+    }
+  };
+
+  window.saveInqNotes = async function(id) {
     const notes = document.getElementById('inq-notes-edit')?.value || '';
-    const inqs  = getInquiries();
-    const idx   = inqs.findIndex(x => x.id === id);
-    if (idx >= 0) { inqs[idx].notes = notes; saveInquiries(inqs); }
-    showToast('Notes saved.', 'success');
+    try {
+      await window.GymDB.inquiries.update(id, { notes });
+      showToast('Notes saved.', 'success');
+    } catch (err) {
+      showToast('Failed to save notes: ' + err.message, 'danger', 'Error');
+    }
   };
 
   renderStats();

@@ -68,7 +68,7 @@
   .mini-stats-grid { grid-template-columns: repeat(2, 1fr); }
   .fee-summary { grid-template-columns: repeat(2, 1fr); }
   .stats-overview-grid { grid-template-columns: repeat(2, 1fr); }
-  .attendance-stats { grid-template-columns: repeat(2, 1fr); }
+  
   .settings-grid { grid-template-columns: 1fr; }
   .info-grid { grid-template-columns: 1fr; }
   .charts-grid { grid-template-columns: 1fr; }
@@ -124,7 +124,7 @@
   .mini-stats-grid { grid-template-columns: repeat(2, 1fr); }
   .fee-summary { grid-template-columns: repeat(2, 1fr); }
   .stats-overview-grid { grid-template-columns: repeat(2, 1fr); }
-  .attendance-stats { grid-template-columns: repeat(2, 1fr); }
+  
 
   /* ─── Table toolbar ─── */
   .data-table-header { flex-direction: column; align-items: stretch; }
@@ -199,10 +199,45 @@
   :root { --nav-height: 58px; }
 
   .hero-title { font-size: var(--font-3xl); }
+  .hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    gap: var(--space-3);
+  }
+  .hero-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .hero-stats-strip {
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .hero-eyebrow {
+    font-size: 10px;
+    padding: 4px 10px;
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+  .hero-content {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .split-white-card,
+  .split-dark-card {
+    padding: var(--space-4);
+  }
+  .btn {
+    white-space: normal;
+    text-align: center;
+    max-width: 100%;
+  }
   .stats-grid { grid-template-columns: 1fr; }
   .mini-stats-grid { grid-template-columns: 1fr 1fr; }
   .fee-summary { grid-template-columns: 1fr 1fr; }
-  .attendance-stats { grid-template-columns: 1fr 1fr; }
+  
 
   /* Full-width modal on tiny screens */
   .modal-backdrop { padding: 0; align-items: flex-end; }
@@ -249,5 +284,278 @@
 
   body {
     background: white !important;
+  }
+}
+
+/* ============================================================
+   UI/UX PHASE 2 — Overflow, touch, spacing, layout fixes
+   Theme colors NOT changed. Only layout/UX improvements.
+   ============================================================ */
+
+/* ── Global overflow guard ── */
+body { overflow-x: hidden; }
+.admin-body { overflow-x: hidden; }
+
+/* ── Ensure table-responsive never overflows its parent ── */
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 0;
+}
+
+/* ── Admin topbar — prevent overflow on medium screens ── */
+.admin-topbar {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.topbar-left {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.topbar-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+/* ── Profile header tags — wrap correctly ── */
+.profile-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* ── Tab navigation — horizontal scroll on small screens ── */
+.tab-nav {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  flex-wrap: nowrap;
+  max-width: 100%;
+}
+
+.profile-tabs {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin-bottom: var(--space-5);
+  padding-bottom: 2px;
+  flex-shrink: 0;
+}
+
+.profile-tab {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ── Data table actions row — allow wrapping but keep usable ── */
+.data-table-actions {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+/* ── Button touch targets ── */
+.action-btn {
+  min-width: 36px;
+  min-height: 36px;
+}
+
+/* ── Table cell min-width: prevent collapse ── */
+td, th {
+  max-width: 240px;
+}
+
+td.actions-cell, th.actions-cell {
+  white-space: nowrap;
+}
+
+/* ── KPI card value: no overflow ── */
+.kpi-card {
+  overflow: hidden;
+  min-width: 0;
+}
+
+/* ── Pending fee items: don't clip on small screens ── */
+.pending-fee-item {
+  flex-wrap: wrap;
+}
+
+/* ── Quick action buttons: ensure minimum usable size ── */
+.quick-action-btn {
+  min-height: 64px;
+}
+
+/* ── ≤1200px: sidebar width reduced slightly to give content more room ── */
+@media (max-width: 1200px) and (min-width: 1025px) {
+  :root { --sidebar-width: 220px; }
+  .admin-main { margin-left: 220px; }
+}
+
+/* ── ≤1024px: table actions button touch targets ── */
+@media (max-width: 1024px) {
+  .action-btn {
+    width: 36px;
+    height: 36px;
+    font-size: 15px;
+  }
+
+  /* Profile header wraps properly */
+  .profile-header {
+    gap: var(--space-4);
+  }
+
+  /* Prevent topbar right from overflowing */
+  .topbar-right {
+    flex-shrink: 0;
+    gap: var(--space-2);
+  }
+
+  /* data-table-header stacks on tablet */
+  .data-table-header {
+    gap: var(--space-3);
+  }
+}
+
+/* ── 768px-480px: tighten up padding ── */
+@media (max-width: 768px) {
+  
+  
+
+  /* Profile section actions */
+  .profile-actions {
+    gap: var(--space-2);
+  }
+
+  /* Tighten table header/footer */
+  .data-table-header {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  /* Fee summary tighter */
+  .fee-summary { gap: var(--space-3); }
+  .mini-stats-grid { gap: var(--space-3); }
+
+  /* Prevent section header from overflowing */
+  .section-header-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+
+  /* Charts fit width */
+  .chart-svg-container {
+    overflow-x: auto;
+  }
+
+  /* Expiring items wrap */
+  .expiring-item {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  /* Card header row wraps */
+  .card-header-row {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  /* Quick actions min height on mobile */
+  .quick-action-btn {
+    min-height: 56px;
+  }
+
+  /* Table actions wrap on small */
+  .table-actions { flex-wrap: wrap; gap: var(--space-1); }
+}
+
+/* ── 480px: specific phone optimizations ── */
+@media (max-width: 480px) {
+  /* Topbar right: hide demo badge label, keep dot */
+  .demo-badge { padding: 4px 8px; }
+
+  /* Admin content: minimal padding */
+  .admin-content { padding: var(--space-3); }
+
+  /* KPI cards: compact on tiny screens */
+  .kpi-card { padding: var(--space-4); }
+  .kpi-value { font-size: var(--font-2xl); }
+
+  /* Profile header: compact */
+  .profile-avatar-lg {
+    width: 64px;
+    height: 64px;
+    font-size: var(--font-xl);
+  }
+
+  /* Make btn-sm more tappable */
+  .btn-sm {
+    padding: 9px 14px;
+    min-height: 36px;
+  }
+
+  /* Modal full viewport height on tiny phones */
+  .modal { max-height: 95vh; }
+
+  /* Section header compact */
+  .section-header-title { font-size: var(--font-base); }
+}
+
+/* ── 390px (iPhone 14) ── */
+@media (max-width: 390px) {
+  .admin-content { padding: var(--space-3); }
+  .kpi-grid { gap: var(--space-2); }
+  .mini-stats-grid { gap: var(--space-2); }
+  .fee-summary { gap: var(--space-2); }
+  .profile-actions { flex-direction: column; align-items: stretch; }
+  .profile-actions .btn { text-align: center; justify-content: center; }
+  .data-table-title { font-size: var(--font-sm); }
+}
+
+/* ── 375px (iPhone SE) ── */
+@media (max-width: 375px) {
+  :root { --nav-height: 56px; }
+  .admin-topbar { height: 56px; }
+  .topbar-title { font-size: var(--font-sm); }
+  .kpi-value { font-size: var(--font-xl); }
+  .kpi-label { font-size: 10px; }
+  .kpi-grid { grid-template-columns: 1fr 1fr; }
+  .btn { padding: 10px 16px; }
+  .modal-header { padding: var(--space-3) var(--space-4); }
+  .modal-body { padding: var(--space-3); }
+  .modal-footer { padding: var(--space-3) var(--space-4); flex-direction: column-reverse; }
+  .modal-footer .btn { width: 100%; justify-content: center; }
+}
+
+/* ── Reports Page — targeted responsive overrides ── */
+/* Scoped to .report-kpi-row (secondary class on reports KPI grid only) */
+
+/* Mobile (≤768px): 2-column KPI, single-column charts */
+@media (max-width: 768px) {
+  .report-kpi-row {
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-3);
+  }
+  .charts-grid {
+    grid-template-columns: 1fr;
+  }
+  .chart-card {
+    padding: var(--space-4);
+  }
+}
+
+/* Narrow mobile (≤480px): single-column KPI cards */
+@media (max-width: 480px) {
+  .report-kpi-row {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+  .mini-stat {
+    padding: var(--space-3) var(--space-4);
   }
 }
