@@ -581,4 +581,66 @@ document.addEventListener('DOMContentLoaded', function() {
 
     sections.forEach(section => spyObserver.observe(section));
   }
+
+  // Homepage Public Inquiry Form Submission (#public-inquiry-form)
+  const pubInqForm = document.getElementById('public-inquiry-form');
+  if (pubInqForm) {
+    pubInqForm.addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const submitBtn = document.getElementById('public-inq-submit-btn') || pubInqForm.querySelector('button[type="submit"]');
+      const feedback = document.getElementById('public-inq-feedback');
+      const name = (document.getElementById('inq-name')?.value || '').trim();
+      const phone = (document.getElementById('inq-phone')?.value || '').trim();
+      const email = (document.getElementById('inq-email')?.value || '').trim();
+      const plan = document.getElementById('inq-plan')?.value || 'General Inquiry';
+      const message = (document.getElementById('inq-message')?.value || '').trim();
+
+      if (!name || !phone) {
+        if (feedback) {
+          feedback.style.display = 'block';
+          feedback.style.background = 'rgba(239,68,68,0.12)';
+          feedback.style.color = '#dc2626';
+          feedback.textContent = 'Please provide both your full name and phone number.';
+        }
+        return;
+      }
+
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Submitting…'; }
+      if (feedback) feedback.style.display = 'none';
+
+      try {
+        const res = await fetch('/api/inquiries', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ name, phone, email, plan, message })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          pubInqForm.reset();
+          if (feedback) {
+            feedback.style.display = 'block';
+            feedback.style.background = 'rgba(34,197,94,0.12)';
+            feedback.style.color = '#15803d';
+            feedback.textContent = '✓ Thank you! Your inquiry has been submitted. Our team will contact you shortly.';
+          }
+        } else {
+          if (feedback) {
+            feedback.style.display = 'block';
+            feedback.style.background = 'rgba(239,68,68,0.12)';
+            feedback.style.color = '#dc2626';
+            feedback.textContent = data.error || 'Failed to submit inquiry. Please verify your details.';
+          }
+        }
+      } catch (_) {
+        if (feedback) {
+          feedback.style.display = 'block';
+          feedback.style.background = 'rgba(239,68,68,0.12)';
+          feedback.style.color = '#dc2626';
+          feedback.textContent = 'Network error. Please try again shortly.';
+        }
+      } finally {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Submit Inquiry'; }
+      }
+    });
+  }
 });

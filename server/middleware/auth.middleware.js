@@ -1,130 +1,147 @@
 /**
  * J3 Fitness Studio — Authentication & Authorization Middleware
- * Verifies HTTP-only session cookies and enforces Role-Based Access Control (RBAC).
- * Enforces session inactivity rolling timeout and maximum lifetime.
+ * Uses stateless cryptographically signed JWT HTTP-only session cookies
+ * so authentication works seamlessly across Vercel serverless instances
+ * as well as traditional Node.js deployments.
  */
 'use strict';
 
 const crypto = require('crypto');
-const fs = require('fs');
-const path = require('path');
-const { getDatabaseService } = require('../services/database');
-const { WORKSHEETS, ROLES } = require('../config/constants');
+const jwt = require('jsonwebtoken');
+const { ROLES } = require('../config/constants');
 
-const SESSIONS_FILE = path.resolve(__dirname, '../../data/sessions.json');
-
-// Persistent session store (mapped token -> user data + timestamps)
-const SESSIONS = new Map();
-
-// Session limits: 30 minutes idle timeout, 2 hours maximum lifetime
-const SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+// Session limits: 2 hours lifetime with rolling refresh on active requests
 const SESSION_MAX_LIFETIME_MS = 2 * 60 * 60 * 1000; // 2 hours
+const SESSION_MAX_LIFETIME_SEC = 2 * 60 * 60;
+const SESSION_REFRESH_THRESHOLD_SEC = 10 * 60; // Refresh cookie if older than 10 min
 
-// Load existing valid sessions on server boot
-try {
-  if (fs.existsSync(SESSIONS_FILE)) {
-    const raw = JSON.parse(fs.readFileSync(SESSIONS_FILE, 'utf8'));
-    const now = Date.now();
-    for (const [token, data] of Object.entries(raw)) {
-      if (
-        data &&
-        data.expiresAt > now &&
-        data.lastActivity &&
-        (now - data.lastActivity) < SESSION_IDLE_TIMEOUT_MS
-      ) {
-        SESSIONS.set(token, data);
-      }
-    }
+// In-memory revocation list for explicit logouts within active warm instance
+const REVOKED_TOKENS = new Map();
+
+let _warnedDefaultSecret = false;
+
+function getJwtSecret() {
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
+    return process.env.SESSION_SECRET;
   }
-} catch (_) {}
-
-function saveSessionsToDisk() {
-  try {
-    const obj = {};
-    const now = Date.now();
-    for (const [token, data] of SESSIONS.entries()) {
-      if (
-        data &&
-        data.expiresAt > now &&
-        data.lastActivity &&
-        (now - data.lastActivity) < SESSION_IDLE_TIMEOUT_MS
-      ) {
-        obj[token] = data;
-      }
-    }
-    const dir = path.dirname(SESSIONS_FILE);
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(SESSIONS_FILE, JSON.stringify(obj, null, 2), 'utf8');
-  } catch (_) {}
+  if (!_warnedDefaultSecret && process.env.NODE_ENV === 'production') {
+    _warnedDefaultSecret = true;
+    console.warn('[Auth] SESSION_SECRET not explicitly set; deriving deterministic HMAC key from configured service credentials.');
+  }
+  const seed = [
+    process.env.GOOGLE_PRIVATE_KEY || '',
+    process.env.GOOGLE_SHEETS_SPREADSHEET_ID || '',
+    process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || '',
+    'j3-fitness-studio-jwt-key-v2'
+  ].join('|');
+  return crypto.createHash('sha256').update(seed).digest('hex');
 }
 
-function generateSessionToken() {
-  return crypto.randomBytes(32).toString('hex');
+function pruneRevokedTokens() {
+  const now = Date.now();
+  for (const [jti, expMs] of REVOKED_TOKENS.entries()) {
+    if (expMs <= now) {
+      REVOKED_TOKENS.delete(jti);
+    }
+  }
+}
+
+function getCookieOptions(req) {
+  const isHttps = Boolean(
+    req && (
+      req.secure ||
+      req.headers['x-forwarded-proto'] === 'https' ||
+      process.env.VERCEL === '1'
+    )
+  );
+  return {
+    httpOnly: true,
+    secure: isHttps,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: SESSION_MAX_LIFETIME_MS
+  };
 }
 
 function createSession(user) {
-  const token = generateSessionToken();
-  const now = Date.now();
-  const sessionData = {
+  const jti = crypto.randomBytes(16).toString('hex');
+  const payload = {
+    jti,
     userId: user.id,
     username: user.username,
     role: user.role || ROLES.STAFF,
-    fullName: user.fullName || user.username,
-    email: user.email || '',
-    createdAt: now,
-    lastActivity: now,
-    expiresAt: now + SESSION_MAX_LIFETIME_MS
+    fullName: user.fullName || user.name || user.username,
+    email: user.email || ''
   };
-  SESSIONS.set(token, sessionData);
-  saveSessionsToDisk();
-  return token;
+  return jwt.sign(payload, getJwtSecret(), {
+    algorithm: 'HS256',
+    expiresIn: SESSION_MAX_LIFETIME_SEC
+  });
 }
 
 function getSession(token) {
-  if (!token) return null;
-  const session = SESSIONS.get(token);
-  if (!session) return null;
-
-  const now = Date.now();
-
-  // Check absolute max expiration (2 hours)
-  if (session.expiresAt < now) {
-    SESSIONS.delete(token);
-    saveSessionsToDisk();
+  if (!token || typeof token !== 'string') return null;
+  try {
+    const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
+    if (!decoded || !decoded.userId) return null;
+    if (decoded.jti && REVOKED_TOKENS.has(decoded.jti)) {
+      return null;
+    }
+    return {
+      jti: decoded.jti,
+      userId: decoded.userId,
+      username: decoded.username,
+      role: decoded.role || ROLES.STAFF,
+      fullName: decoded.fullName || decoded.username,
+      email: decoded.email || '',
+      iat: decoded.iat,
+      exp: decoded.exp
+    };
+  } catch (_) {
     return null;
   }
-
-  // Check idle inactivity timeout (30 minutes)
-  if (session.lastActivity && (now - session.lastActivity) > SESSION_IDLE_TIMEOUT_MS) {
-    SESSIONS.delete(token);
-    saveSessionsToDisk();
-    return null;
-  }
-
-  // Rolling activity update
-  session.lastActivity = now;
-  return session;
 }
 
 function destroySession(token) {
-  if (token) {
-    SESSIONS.delete(token);
-    saveSessionsToDisk();
-  }
+  if (!token) return;
+  try {
+    pruneRevokedTokens();
+    const decoded = jwt.decode(token);
+    if (decoded && decoded.jti) {
+      const expMs = decoded.exp ? decoded.exp * 1000 : Date.now() + SESSION_MAX_LIFETIME_MS;
+      REVOKED_TOKENS.set(decoded.jti, expMs);
+    }
+  } catch (_) {}
 }
 
 /**
  * Middleware: Parses session from HTTP-only cookie or Authorization header
  */
 async function authenticate(req, res, next) {
-  const token = req.cookies?.gym_session ||
-    (req.headers.authorization && req.headers.authorization.replace('Bearer ', ''));
+  const authHeader = req.headers.authorization;
+  const bearerToken = (authHeader && authHeader.startsWith('Bearer '))
+    ? authHeader.slice(7).trim()
+    : null;
+  const token = (req.cookies && req.cookies.gym_session) || bearerToken;
 
   if (token) {
     const session = getSession(token);
     if (session) {
       req.user = session;
       req.sessionToken = token;
+
+      // Rolling session cookie refresh on active usage
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (req.cookies && req.cookies.gym_session && session.iat && (nowSec - session.iat) >= SESSION_REFRESH_THRESHOLD_SEC) {
+        const refreshed = createSession({
+          id: session.userId,
+          username: session.username,
+          role: session.role,
+          fullName: session.fullName,
+          email: session.email
+        });
+        res.cookie('gym_session', refreshed, getCookieOptions(req));
+      }
       return next();
     }
   }
@@ -180,10 +197,10 @@ module.exports = {
   createSession,
   getSession,
   destroySession,
+  getCookieOptions,
   authenticate,
   requireAuth,
   requireRole,
   ROLES,
-  SESSION_IDLE_TIMEOUT_MS,
   SESSION_MAX_LIFETIME_MS
 };

@@ -234,7 +234,9 @@ document.addEventListener('DOMContentLoaded', function() {
       btn.disabled = false;
     });
 
-      window.scrollTo({ top: document.getElementById('form-success').offsetTop - 100, behavior: 'smooth' });
+    setTimeout(function() {
+      const successBox = document.getElementById('form-success');
+      if (successBox) window.scrollTo({ top: successBox.offsetTop - 100, behavior: 'smooth' });
     }, 600);
   });
 });

@@ -36,6 +36,9 @@ const smsRoutes = require('./routes/sms.routes');
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Trust reverse proxies (Vercel Edge / Nginx / Cloudflare) so rate-limit & req.secure work accurately
+app.set('trust proxy', 1);
+
 // Security hardening: Disable identifying HTTP headers
 app.disable('x-powered-by');
 
@@ -76,26 +79,38 @@ app.use(helmet({
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
 }));
 
-// Strict CORS: Restrict to configured origins; prevent wildcard credential reflection
+// Strict CORS: Restrict to configured origins & same-host origins (supports Vercel preview/prod domains cleanly)
 const defaultOrigins = ['http://localhost:5000', 'http://127.0.0.1:5000', 'http://localhost:3000', 'http://localhost:5500'];
 const configuredOrigins = process.env.ALLOWED_ORIGINS
-  ? process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim())
+  ? process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim()).filter(Boolean)
   : [];
+if (process.env.VERCEL_URL) configuredOrigins.push(`https://${process.env.VERCEL_URL}`);
+if (process.env.VERCEL_PROJECT_PRODUCTION_URL) configuredOrigins.push(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
 const allowedOrigins = [...new Set([...defaultOrigins, ...configuredOrigins])];
 
-app.use(cors({
-  origin: function(origin, callback) {
-    // Allow requests with no origin (e.g. mobile apps, curl, server-to-server)
-    if (!origin) return callback(null, true);
-    if (allowedOrigins.indexOf(origin) !== -1) {
-      return callback(null, origin);
-    }
-    // Disallow untrusted origins (prevents CORS data theft)
-    return callback(null, false);
-  },
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Accept', 'Authorization', 'X-Requested-With']
+app.use(cors((req, callback) => {
+  const origin = req.headers.origin;
+  const host = req.headers.host;
+
+  // Allow requests without Origin header (same-origin navigation, curl, server-to-server)
+  if (!origin) {
+    return callback(null, { origin: true, credentials: true });
+  }
+
+  // Always allow same-host origin (matches current Vercel deployment or custom domain)
+  const isSameHost = Boolean(host) && (origin === `https://${host}` || origin === `http://${host}`);
+
+  if (isSameHost || allowedOrigins.includes(origin)) {
+    return callback(null, {
+      origin: true,
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Accept', 'Authorization', 'X-Requested-With']
+    });
+  }
+
+  // Block untrusted third-party cross-origin requests
+  return callback(null, { origin: false });
 }));
 
 app.use(cookieParser());
@@ -118,6 +133,15 @@ const globalApiLimiter = rateLimit({
   legacyHeaders: false
 });
 app.use('/api', globalApiLimiter);
+
+// API payloads are session-scoped and change constantly: never let the browser or
+// any proxy cache them, otherwise the dashboard can paint stale zeroed data.
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.set('Pragma', 'no-cache');
+  res.set('Expires', '0');
+  next();
+});
 
 // Specific Rate Limiter on High-Cost Sync Bridge
 const syncLimiter = rateLimit({

@@ -339,17 +339,17 @@ function viewReceipt(id) {
       </div>
       <div class="receipt-number">
         <span class="receipt-number-label">Receipt Number</span>
-        <span class="receipt-number-value">${p.id}</span>
+        <span class="receipt-number-value">${escapeHtml(p.id)}</span>
       </div>
       ${[
-        ['Member Name',      memberName],
-        ['Member ID',        memberId],
-        ['Contact Phone',    memberPhone],
-        ['Membership Plan',  p.plan || 'Standard Package'],
+        ['Member Name',      escapeHtml(memberName)],
+        ['Member ID',        escapeHtml(memberId)],
+        ['Contact Phone',    escapeHtml(memberPhone)],
+        ['Membership Plan',  escapeHtml(p.plan || 'Standard Package')],
         ['Payment Date',     formatDate(p.date)],
-        ['Payment Method',   `<span class="badge ${p.method === 'UPI' ? 'badge-info' : 'badge-neutral'}">${p.method || 'Cash'}</span>`],
-        ['Reference / Txn',  p.reference || '—'],
-        ['Membership Expiry', memberExpiry],
+        ['Payment Method',   `<span class="badge ${p.method === 'UPI' ? 'badge-info' : 'badge-neutral'}">${escapeHtml(p.method || 'Cash')}</span>`],
+        ['Reference / Txn',  escapeHtml(p.reference || '—')],
+        ['Membership Expiry', escapeHtml(memberExpiry)],
       ].map(([l, v]) => `<div class="receipt-field"><span class="receipt-field-label">${l}</span><span class="receipt-field-value">${v}</span></div>`).join('')}
       <div class="receipt-total">
         <span class="receipt-total-label">Amount Paid</span>

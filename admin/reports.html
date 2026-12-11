@@ -183,13 +183,21 @@ window.GymDB.ready.then(() => {
 
   // Stats
   const paid     = payments.filter(p => p.status === 'Paid');
-  const pending  = payments.filter(p => p.status !== 'Paid');
   const paidAmt  = paid.reduce((s, p) => s + p.amount, 0);
-  const pendAmt  = pending.reduce((s, p) => s + p.amount, 0);
+  // Outstanding dues come from the member ledger, matching the dashboard and Fees page
+  const pendAmt  = members.reduce((s, m) => s + (Number(m.pendingAmount) || 0), 0);
   const now = new Date();
   const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
   const newMems  = members.filter(m => m.joinDate >= firstOfMonth).length;
-  
+
+  // KPI values
+  const collectedEl = document.getElementById('rep-collected');
+  if (collectedEl) collectedEl.textContent = formatCurrency(paidAmt);
+  const pendingEl = document.getElementById('rep-pending');
+  if (pendingEl) pendingEl.textContent = formatCurrency(pendAmt);
+  const newMemEl = document.getElementById('rep-new');
+  if (newMemEl) newMemEl.textContent = String(newMems);
+
 
   // Charts
   setTimeout(() => {
@@ -201,12 +209,22 @@ window.GymDB.ready.then(() => {
   }, 150);
 
   // Plan breakdown
-  const plans = ['Monthly', 'Quarterly', 'Half-Yearly', 'Annual'];
+  const plans = [
+    { key: 'monthly',    label: 'Monthly' },
+    { key: 'quarterly',  label: 'Quarterly' },
+    { key: 'halfyearly', label: 'Half-Yearly' },
+    { key: 'annual',     label: 'Annual' }
+  ];
+  const matchesPlan = (planId, membership, plan) => {
+    const id = String(planId || '').toLowerCase();
+    const label = String(membership || '').toLowerCase();
+    return id === plan.key || label.startsWith(plan.label.toLowerCase());
+  };
   const planStats = plans.map(plan => {
-    const planMembers = members.filter(m => m.membership === plan);
-    const planPaid = paid.filter(p => p.plan === plan).reduce((s, p) => s + p.amount, 0);
-    const planPend = pending.filter(p => p.plan === plan).reduce((s, p) => s + p.amount, 0);
-    return { plan, count: planMembers.length, paid: planPaid, pending: planPend };
+    const planMembers = members.filter(m => matchesPlan(m.planId, m.membership, plan));
+    const planPaid = paid.filter(p => matchesPlan(null, p.plan, plan)).reduce((s, p) => s + p.amount, 0);
+    const planPend = planMembers.reduce((s, m) => s + (Number(m.pendingAmount) || 0), 0);
+    return { plan: plan.label, count: planMembers.length, paid: planPaid, pending: planPend };
   });
   const planTbody = document.getElementById('plan-breakdown-tbody');
   if (planTbody) {
@@ -221,6 +239,27 @@ window.GymDB.ready.then(() => {
     `).join('');
   }
 
+  // Member status overview
+  const statusHost = document.getElementById('rep-status-chart');
+  if (statusHost) {
+    const activeCount  = members.filter(m => m.status === 'Active').length;
+    const expiredCount = members.filter(m => m.status !== 'Active').length;
+    const duesCount    = members.filter(m => (Number(m.pendingAmount) || 0) > 0).length;
+    const total        = members.length || 1;
+    const segments = [
+      { label: 'Active',       value: activeCount,  color: 'var(--success)' },
+      { label: 'Expired',      value: expiredCount, color: 'var(--danger)' },
+      { label: 'Pending Dues', value: duesCount,    color: 'var(--warning)' }
+    ];
+    statusHost.innerHTML = segments.map(s => `
+      <div style="text-align:center;">
+        <div style="font-size: var(--font-2xl); font-weight: 800; color: ${s.color};">${s.value}</div>
+        <div style="font-size: var(--font-xs); color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 4px;">${s.label}</div>
+        <div style="font-size: var(--font-xs); color: var(--text-muted); margin-top: 2px;">${Math.round(s.value / total * 100)}% of members</div>
+      </div>
+    `).join('');
+  }
+
   // Recent registrations
   const recentMems = [...members].sort((a, b) => (b.joinDate || '').localeCompare(a.joinDate || '')).slice(0, 8);
   const regTbody = document.getElementById('recent-reg-tbody');
@@ -229,16 +268,16 @@ window.GymDB.ready.then(() => {
       ? `<tr><td colspan="5"><div class="empty-state"><span class="empty-state-icon">📋</span><h3>No Registrations Found</h3></div></td></tr>`
       : recentMems.map(m => `
       <tr>
-        <td style="font-family:monospace; font-size:var(--font-xs); color:var(--text-muted);">${m.id}</td>
+        <td style="font-family:monospace; font-size:var(--font-xs); color:var(--text-muted);">${escapeHtml(m.id)}</td>
         <td>
           <div class="member-cell">
-            <div class="member-avatar" aria-hidden="true">${getInitials(m.name)}</div>
-            <div><div class="member-name">${m.name}</div><div class="member-id">${m.email || '—'}</div></div>
+            <div class="member-avatar" aria-hidden="true">${escapeHtml(getInitials(m.name))}</div>
+            <div><div class="member-name">${escapeHtml(m.name)}</div><div class="member-id">${escapeHtml(m.email || '—')}</div></div>
           </div>
         </td>
-        <td><span class="badge badge-neutral">${m.membership || 'Monthly'}</span></td>
+        <td><span class="badge badge-neutral">${escapeHtml(m.membership || 'Monthly')}</span></td>
         <td>${formatDate(m.joinDate)}</td>
-        <td><span class="badge badge-${m.status === 'Active' ? 'success' : 'warning'}">${m.status}</span></td>
+        <td><span class="badge badge-${m.status === 'Active' ? 'success' : 'warning'}">${escapeHtml(m.status)}</span></td>
       </tr>
     `).join('');
   }

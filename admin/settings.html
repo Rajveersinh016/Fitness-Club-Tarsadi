@@ -338,6 +338,7 @@ window.GymDB.ready.then(() => {
         const json = JSON.parse(evt.target.result);
         const res = await fetch('/api/restore', {
           method: 'POST',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(json)
         });
@@ -407,12 +408,13 @@ window.GymDB.ready.then(() => {
       const res = await fetch('/api/health/database', { credentials: 'include' });
       const data = await res.json();
       if (data && data.success) {
-        if (data.provider === 'google-sheets') {
+        const isGoogleSheets = String(data.provider || '').toUpperCase().includes('GOOGLE');
+        if (isGoogleSheets) {
           provBadge.textContent = 'Google Sheets API v4 (Production)';
           provBadge.className = 'badge badge-success';
-          statBadge.textContent = 'CONNECTED (Single Source of Truth)';
-          statBadge.className = 'badge badge-success';
-          details.textContent = `Spreadsheet ID: ${data.spreadsheetId || 'Connected'}`;
+          statBadge.textContent = data.status === 'HEALTHY' ? 'CONNECTED (Single Source of Truth)' : 'UNREACHABLE — Check Sheets access';
+          statBadge.className = data.status === 'HEALTHY' ? 'badge badge-success' : 'badge badge-danger';
+          details.textContent = data.title || data.spreadsheetId || 'Connected';
         } else {
           provBadge.textContent = 'Local JSON Engine (Fallback)';
           provBadge.className = 'badge badge-warning';

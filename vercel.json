@@ -1,5 +1,17 @@
 {
   "version": 2,
+  "redirects": [
+    {
+      "source": "/admin",
+      "destination": "/admin/login.html",
+      "permanent": false
+    },
+    {
+      "source": "/admin/",
+      "destination": "/admin/login.html",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/(.*)",
@@ -29,6 +41,15 @@
       ]
     },
     {
+      "source": "/admin/(.*)\\.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, no-cache, must-revalidate, private"
+        }
+      ]
+    },
+    {
       "source": "/(css|js|assets|images)/(.*)",
       "headers": [
         {
@@ -39,4 +60,3 @@
     }
   ]
 }
-

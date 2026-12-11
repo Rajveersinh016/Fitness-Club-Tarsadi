@@ -297,6 +297,7 @@ async function checkAuthSession() {
   try {
     const res = await fetch('/api/auth/me', {
       credentials: 'include',
+      cache: 'no-store',
       headers: { 'Accept': 'application/json' }
     });
     if (res.ok) {

@@ -50,6 +50,7 @@
       const options = {
         method,
         credentials: 'include',
+        cache: 'no-store',
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json'
@@ -95,12 +96,12 @@
         try {
           const data = await apiRequest('/sync/all', 'GET');
           if (data && typeof data === 'object') {
-            _store.members = Array.isArray(data.members) ? data.members : [];
-            _store.memberships = Array.isArray(data.memberships) ? data.memberships : _store.memberships;
-            _store.payments = Array.isArray(data.payments) ? data.payments : [];
-            _store.inquiries = Array.isArray(data.inquiries) ? data.inquiries : [];
-            _store.messages = Array.isArray(data.messages) ? data.messages : [];
-            _store.reminders = Array.isArray(data.reminders) ? data.reminders : [];
+            if (Array.isArray(data.members)) _store.members = data.members;
+            if (Array.isArray(data.memberships) && data.memberships.length) _store.memberships = data.memberships;
+            if (Array.isArray(data.payments)) _store.payments = data.payments;
+            if (Array.isArray(data.inquiries)) _store.inquiries = data.inquiries;
+            if (Array.isArray(data.messages)) _store.messages = data.messages;
+            if (Array.isArray(data.reminders)) _store.reminders = data.reminders;
             if (data.settings) _store.settings = { ..._store.settings, ...data.settings };
           }
         } catch (err) {

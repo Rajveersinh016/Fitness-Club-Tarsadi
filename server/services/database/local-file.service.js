@@ -10,7 +10,9 @@ const path = require('path');
 const WriteQueue = require('../../utils/write-queue');
 const { WORKSHEETS, ID_PREFIXES } = require('../../config/constants');
 
-const DB_PATH = path.join(__dirname, '../../../data/db.json');
+const DB_PATH = process.env.VERCEL
+  ? '/tmp/j3-fitness-db.json'
+  : path.join(__dirname, '../../../data/db.json');
 
 const DEFAULT_STATE = {
   [WORKSHEETS.MEMBERS]: [],

@@ -60,7 +60,10 @@ class GoogleSheetsService {
     this.writeQueue = new WriteQueue(1); // Serialize writes to avoid conflicts
     this._cache = {};
     this._cacheExpiry = {};
-    this.CACHE_TTL_MS = parseInt(process.env.SHEETS_CACHE_TTL_MS, 10) || 60000; // 60s read cache for ultra-fast navigation with instant write invalidation
+    const defaultTtl = process.env.VERCEL ? 2000 : 60000;
+    this.CACHE_TTL_MS = process.env.SHEETS_CACHE_TTL_MS !== undefined
+      ? parseInt(process.env.SHEETS_CACHE_TTL_MS, 10)
+      : defaultTtl;
   }
 
   isConfigured() {
@@ -85,12 +88,12 @@ class GoogleSheetsService {
     if (this.keyFilePath && fs.existsSync(this.keyFilePath)) {
       authConfig.keyFile = path.resolve(this.keyFilePath);
     } else {
-      let formattedKey = this.privateKey;
-      if (formattedKey && formattedKey.includes('\\n')) {
+      let formattedKey = (this.privateKey || '').trim().replace(/^["']|["']$/g, '');
+      if (formattedKey.includes('\\n')) {
         formattedKey = formattedKey.replace(/\\n/g, '\n');
       }
       authConfig.credentials = {
-        client_email: this.serviceAccountEmail,
+        client_email: (this.serviceAccountEmail || '').trim(),
         private_key: formattedKey
       };
     }

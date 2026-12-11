@@ -8,7 +8,7 @@
 const bcrypt = require('bcryptjs');
 const { getDatabaseService } = require('../services/database');
 const { WORKSHEETS } = require('../config/constants');
-const { createSession, destroySession } = require('../middleware/auth.middleware');
+const { createSession, destroySession, getCookieOptions } = require('../middleware/auth.middleware');
 
 // In-memory account lockout tracker (username -> { attempts, lockedUntil, lastFailed })
 const LOGIN_ATTEMPTS = new Map();
@@ -162,14 +162,8 @@ const AuthController = {
 
       const token = createSession(user);
 
-      // Set hardened HTTP-only cookie with sameSite: 'lax', path: '/'
-      res.cookie('gym_session', token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        path: '/',
-        maxAge: 2 * 60 * 60 * 1000 // 2 hours
-      });
+      // Set hardened HTTP-only cookie with environment-aware Secure flag
+      res.cookie('gym_session', token, getCookieOptions(req));
 
       return res.json({
         success: true,
@@ -179,7 +173,7 @@ const AuthController = {
           id: user.id,
           username: user.username,
           role: user.role,
-          fullName: user.fullName || user.username,
+          fullName: user.fullName || user.name || user.username,
           email: user.email || ''
         }
       });
@@ -200,7 +194,9 @@ const AuthController = {
     if (req.sessionToken) {
       destroySession(req.sessionToken);
     }
-    res.clearCookie('gym_session', { path: '/' });
+    const cookieOpts = getCookieOptions(req);
+    delete cookieOpts.maxAge;
+    res.clearCookie('gym_session', cookieOpts);
     return res.json({
       success: true,
       message: 'Logged out successfully.'

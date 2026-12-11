@@ -207,24 +207,24 @@ window.GymDB.ready.then(() => {
       const cls = p.status === 'Overdue' ? 'danger' : (p.status === 'Partial' ? 'warning' : 'warning');
       return `
         <tr>
-          <td><input type="checkbox" class="fee-check" data-id="${p.memberId}" aria-label="Select ${p.memberName}"></td>
+          <td><input type="checkbox" class="fee-check" data-id="${escapeHtml(p.memberId)}" aria-label="Select ${escapeHtml(p.memberName)}"></td>
           <td>
             <div class="member-cell">
-              <div class="member-avatar" aria-hidden="true">${getInitials(p.memberName)}</div>
+              <div class="member-avatar" aria-hidden="true">${escapeHtml(getInitials(p.memberName))}</div>
               <div>
-                <div class="member-name">${p.memberName}</div>
-                <div class="member-id">${p.memberId}</div>
+                <div class="member-name">${escapeHtml(p.memberName)}</div>
+                <div class="member-id">${escapeHtml(p.memberId)}</div>
               </div>
             </div>
           </td>
-          <td><span class="badge badge-neutral">${p.plan}</span></td>
+          <td><span class="badge badge-neutral">${escapeHtml(p.plan)}</span></td>
           <td style="font-weight:700; color:var(--${cls});">${formatCurrency(p.amount)}</td>
           <td>${formatDate(p.dueDate)}</td>
-          <td><span class="badge badge-${cls}">${p.status}</span></td>
+          <td><span class="badge badge-${cls}">${escapeHtml(p.status)}</span></td>
           <td>
             <div class="table-actions">
-              <a href="member-profile.html?id=${encodeURIComponent(p.memberId)}" class="action-btn view" title="View Profile" aria-label="View ${p.memberName}">👁</a>
-              <button class="action-btn payment" title="Record Payment" onclick="markPaid('${p.memberId}')" aria-label="Record payment for ${p.memberName}">💳</button>
+              <a href="member-profile.html?id=${encodeURIComponent(p.memberId)}" class="action-btn view" title="View Profile" aria-label="View ${escapeHtml(p.memberName)}">👁</a>
+              <button class="action-btn payment" title="Record Payment" onclick="markPaid('${escapeHtml(p.memberId)}')" aria-label="Record payment for ${escapeHtml(p.memberName)}">💳</button>
             </div>
           </td>
         </tr>

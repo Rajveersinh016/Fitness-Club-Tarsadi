@@ -128,7 +128,7 @@ function renderPlanCards() {
             ${isFeatured ? `<span class="plan-popular-badge">⭐ Most Popular</span>` : `<span style="font-size:11px; color:var(--text-muted); font-weight:600;">Standard</span>`}
           </div>
 
-          <h3 class="plan-card-title">${plan.name}</h3>
+          <h3 class="plan-card-title">${escapeHtml(plan.name)}</h3>
 
           <div class="plan-price-box">
             <div class="plan-price-row">
@@ -145,7 +145,7 @@ function renderPlanCards() {
               ${feats.map(f => `
                 <li class="plan-benefit-item">
                   <span class="plan-benefit-check">✓</span>
-                  <span>${f}</span>
+                  <span>${escapeHtml(f)}</span>
                 </li>
               `).join('')}
             </ul>
@@ -153,10 +153,10 @@ function renderPlanCards() {
         </div>
 
         <div class="plan-actions-footer">
-          <button class="plan-btn-edit" onclick="openEditPlan('${plan.id}')">
+          <button class="plan-btn-edit" onclick="openEditPlan('${escapeHtml(plan.id)}')">
             ✏️ Edit Price & Plan
           </button>
-          <button class="plan-btn-delete" onclick="deletePlan('${plan.id}')" title="Delete Plan" aria-label="Delete ${plan.name}">
+          <button class="plan-btn-delete" onclick="deletePlan('${escapeHtml(plan.id)}')" title="Delete Plan" aria-label="Delete ${escapeHtml(plan.name)}">
             🗑
           </button>
         </div>
@@ -212,18 +212,18 @@ function renderPlansTable() {
 
     return `
       <tr>
-        <td style="font-family:monospace; font-size:var(--font-xs); color:var(--text-muted);">${plan.id}</td>
-        <td style="font-weight:700; color:var(--text-dark);">${plan.name}</td>
+        <td style="font-family:monospace; font-size:var(--font-xs); color:var(--text-muted);">${escapeHtml(plan.id)}</td>
+        <td style="font-weight:700; color:var(--text-dark);">${escapeHtml(plan.name)}</td>
         <td><span class="badge badge-neutral">${months} Month${months > 1 ? 's' : ''}</span></td>
         <td style="font-weight:800; font-family:monospace; color:var(--text-dark);">₹${price.toLocaleString('en-IN')}</td>
         <td style="color:var(--accent); font-weight:700; font-size:var(--font-xs);">₹${perMonth.toLocaleString('en-IN')}/mo</td>
         <td style="font-size:var(--font-xs); color:var(--text-muted); max-width:240px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-          ${Array.isArray(plan.features) ? plan.features.join(', ') : (plan.features || 'Standard gym amenities')}
+          ${escapeHtml(Array.isArray(plan.features) ? plan.features.join(', ') : (plan.features || 'Standard gym amenities'))}
         </td>
         <td>
           <div class="table-actions">
-            <button class="action-btn edit" onclick="openEditPlan('${plan.id}')" title="Edit Plan">✏️</button>
-            <button class="action-btn delete" onclick="deletePlan('${plan.id}')" title="Delete Plan">🗑</button>
+            <button class="action-btn edit" onclick="openEditPlan('${escapeHtml(plan.id)}')" title="Edit Plan">✏️</button>
+            <button class="action-btn delete" onclick="deletePlan('${escapeHtml(plan.id)}')" title="Delete Plan">🗑</button>
           </div>
         </td>
       </tr>

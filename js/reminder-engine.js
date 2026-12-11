@@ -148,6 +148,7 @@
         try {
           const res = await fetch('/api/email/send', {
             method: 'POST',
+            credentials: 'include',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               to: email,
