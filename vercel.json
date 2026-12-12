@@ -5,7 +5,7 @@
   "outputDirectory": "dist",
   "functions": {
     "api/index.js": {
-      "includeFiles": ["admin/**", "404.html"]
+      "includeFiles": "{admin/**,404.html}"
     }
   },
   "redirects": [
