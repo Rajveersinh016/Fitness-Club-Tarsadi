@@ -1,0 +1,21 @@
+# TEMPORARY DIAGNOSTIC — delete once the CI question is answered.
+# Deliberately trivial: if this also produces a zero-job failure, the problem is
+# repository/account level (Actions disabled or restricted), not the YAML in
+# .github/workflows/ci.yml. If it runs, the fault is inside ci.yml's content.
+name: Probe
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Say ok
+        run: echo ok

@@ -285,7 +285,12 @@ async function browserChecks() {
       const expectedStatus = name === 'not-found' ? 404 : 200;
       record('browser', `live page ${route}`, Boolean(res && res.status() === expectedStatus) && title.length > 0 && !overflow,
         `HTTP ${res ? res.status() : 'n/a'}, "${title}", overflow=${overflow}`);
-      if (consoleErrors.length) record('browser', `console clean on ${route}`, false, consoleErrors.slice(0, 2).join(' | '));
+      // A 404 document is itself logged as a failed resource, so that one line is
+      // expected on the not-found probe and must not mask a real console error.
+      const consoleNoise = name === 'not-found'
+        ? consoleErrors.filter(message => !/status of 404/i.test(message))
+        : consoleErrors;
+      if (consoleNoise.length) record('browser', `console clean on ${route}`, false, consoleNoise.slice(0, 2).join(' | '));
       if (failedRequests.length) record('browser', `network clean on ${route}`, false, failedRequests.slice(0, 2).join(' | '));
     }
 

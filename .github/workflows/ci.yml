@@ -20,24 +20,16 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   verify:
     name: Syntax, tests and deploy allow-list
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
-    env:
-      NODE_ENV: test
-      GOOGLE_SHEETS_ENABLED: 'false'
-      ENFORCE_GOOGLE_SHEETS: 'false'
-      SESSION_SECRET: ci-only-session-secret-not-used-in-production
-      LOCAL_DB_PATH: ${{ runner.temp }}/j3-ci-db.json
-      CI: 'true'
-
+    # No job-level `env` block on purpose. tests/api.test.js pins NODE_ENV,
+    # GOOGLE_SHEETS_ENABLED, ENFORCE_GOOGLE_SHEETS, SESSION_SECRET and a
+    # throwaway LOCAL_DB_PATH in os.tmpdir() before it loads the server, so the
+    # suite is already isolated from production data and from this machine.
     steps:
       - name: Checkout
         uses: actions/checkout@v4

@@ -67,7 +67,7 @@ Business flows implemented end-to-end: lead capture → inquiry pipeline → mem
 | Attendance | Removed (sheets, routes, pages and APIs deleted) |
 | WhatsApp | Removed |
 | Build tooling | `npm run build` publishes an explicit allow-list to `dist/`; `npm run verify:dist` re-checks the output; no CSS/JS transformation. `npm start` runs Express unbuilt for local work |
-| Tests | `npm test` — 52 assertions, isolated temp database, stubbed providers. `node scripts/run-browser-tests.js` — 143 browser checks (17 pages × 7 viewports + 24 workflows) against a synthetic database |
+| Tests | `npm test` — 54 assertions, isolated temp database, stubbed providers. `node scripts/run-browser-tests.js` — 143 browser checks (17 pages × 7 viewports + 24 workflows) against a synthetic database |
 | CI | `.github/workflows/ci.yml` — install, syntax check, tests, build, dist allow-list verification, tracked-credential gate (`npm run verify:tracked`). No deployment, no production credentials. **Prepared and locally proven; it has never executed on GitHub because nothing has been pushed** |
 | Docs | This file is the authoritative handbook. Superseded reports are archived under `audit/archive/` |
 
@@ -653,7 +653,7 @@ curl http://localhost:5000/api/health
 curl -i -X POST http://localhost:5000/api/auth/login -H "Content-Type: application/json" \
      -d "{\"username\":\"admin\",\"password\":\"<password>\"}"
 curl http://localhost:5000/api/sync/all -H "Cookie: gym_session=<token>"
-npm test                      # node tests/run-tests.js (isolated, 52 assertions)
+npm test                      # node tests/run-tests.js (isolated, 54 assertions)
 ```
 
 ---
@@ -747,7 +747,7 @@ These are invoked from the **repo root** through the root scripts; they are not 
 | `tests/validation.test.js` | Field allow-lists, formula-injection sanitising, CSV escaping, money and date parsers |
 | `tests/api.test.js` | Login/logout, RBAC, admin-page protection, health, member/payment/inquiry/plan CRUD, duplicate and overpayment rejections, bulk-email cap, header/CSP assertions |
 
-Current result: **52 assertions, 0 failures** (three consecutive clean runs). The suite includes durable-auth cases (deactivation, password change, persisted lockout, role state), response-hygiene cases (`_rowNumber` never leaves the server), a CSRF/origin case, three concurrency cases (six simultaneous payments, identical idempotency keys, three simultaneous renewals), two static XSS cases and two reminder-rule cases. One assertion proves zero outbound email was attempted.
+Current result: **54 assertions, 0 failures** (three consecutive clean runs). The suite includes durable-auth cases (deactivation, password change, persisted lockout, role state), response-hygiene cases (`_rowNumber` never leaves the server), a CSRF/origin case, three concurrency cases (six simultaneous payments, identical idempotency keys, three simultaneous renewals), two static XSS cases and two reminder-rule cases. One assertion proves zero outbound email was attempted.
 
 ### 18.2 Browser verification
 
@@ -877,7 +877,7 @@ None of these is a code change: each needs a human with credentials or a busines
 
 ### 20.3 What is already done and must not be re-done
 
-`npm test` (52) and the browser sweep (143) are green; the build allow-list is verified; the migration script is dry-run by default; the security fixes listed in §19.2 are in the tree. Do not "fix" them again, and do not weaken a control to make a test pass.
+`npm test` (54) and the browser sweep (143) are green; the build allow-list is verified; the migration script is dry-run by default; the security fixes listed in §19.2 are in the tree. Do not "fix" them again, and do not weaken a control to make a test pass.
 
 ---
 
@@ -1288,7 +1288,7 @@ If real monitoring is ever needed, the cheapest honest step is a log drain to an
 | Fonts | `preconnect` + a `<link>` in every head; no `@import` chain |
 | Images | Gallery images are `loading="lazy"`, `decoding="async"`, with intrinsic `width`/`height`; each is delivered as WebP through `<picture>` with the PNG as fallback |
 
-Measured facts (not estimates): the deployable build is **28 files / 3 157.1 KB**, of which the three gallery WebP files are **368.5 KB** (they were 2 492.5 KB as PNG — a measured **−85.2 %**). The remaining weight is the PNG fallbacks that only older browsers request. Nothing here is a Lighthouse score; no Lighthouse run was performed.
+Measured facts (not estimates): the deployable build is **28 files / 3 157.8 KB**, of which the three gallery WebP files are **368.5 KB** (they were 2 492.5 KB as PNG — a measured **−85.2 %**). The remaining weight is the PNG fallbacks that only older browsers request. Nothing here is a Lighthouse score; no Lighthouse run was performed.
 
 Rules:
 
@@ -1331,7 +1331,7 @@ Every public page carries: a unique `<title>`, a `<meta name="description">`, `<
 
 ## 46. Runbook: shipping a change
 
-1. `npm test` → expect `52 passed, 0 failed`. A new behaviour needs a new assertion before it needs a deploy.
+1. `npm test` → expect `54 passed, 0 failed`. A new behaviour needs a new assertion before it needs a deploy.
 2. `npm run build` → expect `Published 28 files …` and no leak warning; then `npm run verify:dist` → `OK`.
 3. If the change touches the schema: `npm run migrate:schema` (dry run), read the diff, then `--apply` **before** deploying code that writes the new column.
 4. Commit. Do not commit `.env`, `data/db.json`, `server/config/google-service-account.json`, `dist/` or `.qoder/` — they are git-ignored, and `.qoder` has additionally been removed from the index.
@@ -1486,7 +1486,7 @@ Nothing in this repository performs steps 1–3 automatically, and no agent shou
 
 `npm run build` produces `dist/` from an explicit allow-list; `npm run verify:dist` re-checks it and exits non-zero on any violation. `npm run verify:tracked` fails if Git tracks a credential-shaped path (`.env*`, `*.pem`, `service-account*`, `id_rsa`), while allowing `*.example` templates.
 
-Last measured run: **28 files, 3 157.1 KB**. Published: `index.html`, `about.html`, `facilities.html`, `gallery.html`, `membership.html`, `contact.html`, `404.html`, `robots.txt`, `sitemap.xml`, plus `css/`, `js/` and `assets/`. Not published, by construction: `server/`, `api/`, `admin/`, `scripts/`, `tests/`, `data/`, `audit/`, `screenshots/`, `backup_pre_migration/`, `.env*`, `*.md`, `package*.json`, `vercel.json`, `*.log`.
+Last measured run: **28 files, 3 157.8 KB**. Published: `index.html`, `about.html`, `facilities.html`, `gallery.html`, `membership.html`, `contact.html`, `404.html`, `robots.txt`, `sitemap.xml`, plus `css/`, `js/` and `assets/`. Not published, by construction: `server/`, `api/`, `admin/`, `scripts/`, `tests/`, `data/`, `audit/`, `screenshots/`, `backup_pre_migration/`, `.env*`, `*.md`, `package*.json`, `vercel.json`, `*.log`.
 
 Admin pages are deliberately absent from `dist/`: `vercel.json` rewrites `/admin/(.*)` to `/api/index.js`, and `functions["api/index.js"].includeFiles: "admin/**"` makes those files available to the function, which serves them only after the session and state checks.
 
@@ -1536,7 +1536,7 @@ Read order: this file → `audit/IMPLEMENTATION_TRACKER.md` → `audit/FINAL_VER
 Before changing anything:
 
 ```bash
-npm ci && npm test                 # 52 must pass
+npm ci && npm test                 # 54 must pass
 npm run verify:tracked              # no credential file may be tracked by Git
 node scripts/run-browser-tests.js --quiet   # 143 must pass
 npm run build && npm run verify:dist        # 28 files, allow-list OK
