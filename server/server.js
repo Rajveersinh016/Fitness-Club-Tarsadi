@@ -312,7 +312,15 @@ app.use((req, res, next) => {
     normalized.startsWith('/node_modules') ||
     normalized.startsWith('/scripts') ||
     normalized.startsWith('/scratch') ||
+    normalized.startsWith('/tests') ||
+    normalized.startsWith('/audit') ||
+    normalized.startsWith('/docs') ||
+    normalized.startsWith('/backups') ||
     normalized.startsWith('/.git') ||
+    // /js/ is the only public script surface. Anything else ending in a JS
+    // extension is source: express.static would otherwise serve
+    // /api/index.js from the function bundle, publishing the entry point.
+    (/(\.js|\.cjs|\.mjs)$/.test(normalized) && !normalized.startsWith('/js/')) ||
     normalized.endsWith('.json') ||
     normalized.endsWith('.env') ||
     normalized.endsWith('.lock') ||

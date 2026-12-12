@@ -800,6 +800,39 @@ module.exports = {
       }
     },
     {
+      // SEC / soft-404: express.static is mounted on the application root, so any
+      // source file that is not explicitly blocked becomes downloadable. On the
+      // Vercel function bundle that included /api/index.js itself (the entry
+      // point answered HTTP 200 with its own source).
+      name: 'source files are never served over HTTP (SEC-01 static escape)',
+      fn: async () => {
+        const targets = [
+          '/api/index.js',
+          '/server/server.js',
+          '/scripts/build-static.js',
+          '/tests/api.test.js',
+          '/package.json',
+          '/README.md',
+          '/.env'
+        ];
+        for (const target of targets) {
+          const res = await request('GET', target);
+          assert.strictEqual(res.status, 404, `${target} must 404, got ${res.status}`);
+        }
+        // Public scripts must still be delivered.
+        const script = await request('GET', '/js/db.js');
+        assert.strictEqual(script.status, 200, '/js/db.js must stay public');
+      }
+    },
+    {
+      name: 'an unknown path answers 404 with the branded page',
+      fn: async () => {
+        const res = await request('GET', '/a-page-that-does-not-exist');
+        assert.strictEqual(res.status, 404, 'unknown paths must not report 200');
+        assert.ok(res.raw.includes('This page does not exist'), 'the 404 page must render');
+      }
+    },
+    {
       name: 'no outbound email was dispatched during the suite',
       fn: async () => {
         assert.strictEqual(stubCalls.send, 0, 'the email provider must never be invoked in tests');
