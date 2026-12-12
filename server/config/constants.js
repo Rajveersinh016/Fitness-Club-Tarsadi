@@ -20,7 +20,10 @@ const SHEET_HEADERS = {
     'id', 'memberId', 'name', 'phone', 'email', 'gender', 'age',
     'bloodGroup', 'address', 'emergencyContact', 'planId', 'membership',
     'joinDate', 'expiryDate', 'feeAmount', 'paidAmount', 'pendingAmount',
-    'feeStatus', 'feeDueDate', 'status', 'notes', 'createdAt', 'updatedAt'
+    'feeStatus', 'feeDueDate', 'status', 'notes', 'createdAt', 'updatedAt',
+    // Additive column (appended last so existing column order is never disturbed).
+    // Persisted advance credit from overpayments — see DB-01 / FIN-02.
+    'advanceCredit'
   ],
   [WORKSHEETS.MEMBERSHIPS]: [
     'id', 'name', 'durationMonths', 'price', 'feeAmount', 'features', 'createdAt', 'updatedAt'
@@ -44,7 +47,11 @@ const SHEET_HEADERS = {
     'key', 'value', 'updatedAt'
   ],
   [WORKSHEETS.ADMIN_USERS]: [
-    'id', 'username', 'passwordHash', 'role', 'fullName', 'email', 'status', 'lastLogin', 'createdAt', 'updatedAt'
+    'id', 'username', 'passwordHash', 'role', 'fullName', 'email', 'status', 'lastLogin', 'createdAt', 'updatedAt',
+    // Additive columns (appended last so existing column order is never disturbed).
+    // sessionVersion: bumped on password change so older tokens can be rejected.
+    // lockedUntil: durable brute-force lockout marker (survives cold starts).
+    'sessionVersion', 'lockedUntil'
   ]
 };
 

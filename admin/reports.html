@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex">
   <title>Reports | J3 Fitness Studio Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap">
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/admin.css">
   <link rel="stylesheet" href="../css/responsive.css">
@@ -295,14 +298,14 @@ window.GymDB.ready.then(() => {
             <tr>
               <td>
                 <div class="member-cell">
-                  <div class="member-avatar" aria-hidden="true">${getInitials(m.name)}</div>
-                  <div><div class="member-name">${m.name}</div><div class="member-id">${m.id}</div></div>
+                  <div class="member-avatar" aria-hidden="true">${escapeHtml(getInitials(m.name))}</div>
+                  <div><div class="member-name">${escapeHtml(m.name)}</div><div class="member-id">${escapeHtml(m.id)}</div></div>
                 </div>
               </td>
-              <td><span class="badge badge-neutral">${m.membership}</span></td>
+              <td><span class="badge badge-neutral">${escapeHtml(m.membership)}</span></td>
               <td>${formatDate(m.expiryDate)}</td>
               <td><span class="badge badge-${cls}">${days}d</span></td>
-              <td><span class="badge badge-${m.feeStatus === 'Paid' ? 'success' : 'warning'}">${m.feeStatus}</span></td>
+              <td><span class="badge badge-${m.feeStatus === 'Paid' ? 'success' : 'warning'}">${escapeHtml(m.feeStatus)}</span></td>
             </tr>
           `;
         }).join('');

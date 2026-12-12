@@ -10,11 +10,47 @@
 
 const express = require('express');
 const router = express.Router();
+const rateLimit = require('express-rate-limit');
 const { getEmailProvider, getActiveProviderType } = require('../services/email/provider.factory');
-const { renderTemplate } = require('../services/email/email-templates');
+const { renderTemplate, TEMPLATES } = require('../services/email/email-templates');
 const { getDatabaseService } = require('../services/database');
 const { WORKSHEETS } = require('../config/constants');
 const { requireAuth } = require('../middleware/auth.middleware');
+
+// Outbound email is expensive and abusable: cap per-instance send volume.
+const emailLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  message: {
+    success: false,
+    status: 'FAILED',
+    errorCode: 'RATE_LIMITED',
+    errorMessage: 'Too many email requests. Please wait before sending again.'
+  },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
+const KNOWN_TEMPLATES = new Set(Object.keys(TEMPLATES));
+const MAX_HTML_CHARS = 100000;
+// A single campaign must stay well inside the provider's daily quota and the
+// serverless execution window (audit SEC-11).
+const MAX_BULK_RECIPIENTS = 200;
+
+/**
+ * Removes active content from caller-supplied HTML.
+ * Admin-authored emails are trusted to be styled, but never to run script or
+ * embed remote frames — recipients must not be exposed to injected code.
+ */
+function sanitizeEmailHtml(input) {
+  if (typeof input !== 'string') return '';
+  return input
+    .slice(0, MAX_HTML_CHARS)
+    .replace(/<\s*(script|iframe|object|embed|form|link|meta)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+    .replace(/<\s*(script|iframe|object|embed|form|link|meta)\b[^>]*\/?>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href|src)\s*=\s*("|')javascript:[^"']*(\2)/gi, '$1="#"');
+}
 
 /**
  * GET /api/email/status
@@ -39,7 +75,7 @@ router.get('/status', requireAuth, async (req, res) => {
  * POST /api/email/test
  * Send a verification test email to specified recipient
  */
-router.post('/test', requireAuth, async (req, res) => {
+router.post('/test', requireAuth, emailLimiter, async (req, res) => {
   const provider = getEmailProvider();
   const { to } = req.body || {};
 
@@ -88,7 +124,7 @@ router.post('/test', requireAuth, async (req, res) => {
  * POST /api/email/send
  * Dispatch transactional email (reminder, confirmation, receipt)
  */
-router.post('/send', requireAuth, async (req, res) => {
+router.post('/send', requireAuth, emailLimiter, async (req, res) => {
   const provider = getEmailProvider();
   const { to, subject, html, text, template, data, memberId, reminderType } = req.body || {};
 
@@ -107,6 +143,14 @@ router.post('/send', requireAuth, async (req, res) => {
 
   // Render predefined template if specified
   if (template) {
+    if (!KNOWN_TEMPLATES.has(String(template).toUpperCase())) {
+      return res.status(400).json({
+        success: false,
+        status: 'FAILED',
+        errorCode: 'UNKNOWN_TEMPLATE',
+        errorMessage: 'Unsupported email template. Use one of the configured templates.'
+      });
+    }
     try {
       const rendered = renderTemplate(template, data || {});
       finalSubject = subject || rendered.subject;
@@ -117,9 +161,15 @@ router.post('/send', requireAuth, async (req, res) => {
         success: false,
         status: 'FAILED',
         errorCode: 'TEMPLATE_ERROR',
-        errorMessage: `Failed to render template "${template}": ${tmplErr.message}`
+        errorMessage: 'Failed to render the requested email template.'
       });
     }
+  }
+
+  // Caller-supplied HTML is neutralised before it leaves the server.
+  finalHtml = sanitizeEmailHtml(finalHtml);
+  if (typeof finalText === 'string' && finalText.length > MAX_HTML_CHARS) {
+    finalText = finalText.slice(0, MAX_HTML_CHARS);
   }
 
   if (!finalSubject) {
@@ -200,7 +250,7 @@ router.post('/send', requireAuth, async (req, res) => {
  * POST /api/email/bulk
  * Batched campaign dispatch with idempotency & deduplication
  */
-router.post('/bulk', requireAuth, async (req, res) => {
+router.post('/bulk', requireAuth, emailLimiter, async (req, res) => {
   const provider = getEmailProvider();
   const { type = 'FEE_REMINDER', recipients = [], campaignId, scheduledDate, customSubject, customMessage } = req.body || {};
 
@@ -210,6 +260,15 @@ router.post('/bulk', requireAuth, async (req, res) => {
       status: 'FAILED',
       errorCode: 'EMPTY_RECIPIENTS',
       errorMessage: 'Recipients array must contain at least one recipient.'
+    });
+  }
+
+  if (recipients.length > MAX_BULK_RECIPIENTS) {
+    return res.status(413).json({
+      success: false,
+      status: 'FAILED',
+      errorCode: 'TOO_MANY_RECIPIENTS',
+      errorMessage: `A single campaign is limited to ${MAX_BULK_RECIPIENTS} recipients. Split the selection into smaller batches.`
     });
   }
 
@@ -251,7 +310,7 @@ router.post('/bulk', requireAuth, async (req, res) => {
     let html, text;
     if (type === 'CUSTOM') {
       subject = customSubject || `Notification — J3 Fitness Studio`;
-      html = `<div style="font-family:sans-serif; background:#0E100F; color:#FFFFFF; padding:24px;">${customMessage || ''}</div>`;
+      html = `<div style="font-family:sans-serif; background:#0E100F; color:#FFFFFF; padding:24px;">${sanitizeEmailHtml(customMessage) || ''}</div>`;
       text = customMessage || '';
     } else {
       const tmpl = renderTemplate(type, {

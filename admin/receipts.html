@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex">
   <title>Receipts | J3 Fitness Studio Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap">
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/admin.css">
   <link rel="stylesheet" href="../css/responsive.css">
@@ -266,9 +269,9 @@ window.GymDB.ready.then(() => {
           <td style="font-size:var(--font-xs); color:var(--text-muted); font-family:monospace;">${escapeHtml(p.reference || '—')}</td>
           <td>
             <div class="table-actions" style="display:flex; gap:6px;">
-              <button class="action-btn" onclick="viewReceipt('${escapeHtml(p.id)}')" title="View & Manage Receipt" aria-label="View receipt ${escapeHtml(p.id)}">👁</button>
-              <button class="action-btn" onclick="quickPrintReceipt('${escapeHtml(p.id)}')" title="Quick Print" aria-label="Print receipt ${escapeHtml(p.id)}">🖨️</button>
-              <button class="action-btn" onclick="quickWhatsAppReceipt('${p.id}')" title="Send WhatsApp Receipt" aria-label="WhatsApp ${p.id}" style="color:#16A34A;">💬</button>
+              <button class="action-btn" onclick="viewReceipt(${jsArg(p.id)})" title="View & Manage Receipt" aria-label="View receipt ${escapeHtml(p.id)}">👁</button>
+              <button class="action-btn" onclick="quickPrintReceipt(${jsArg(p.id)})" title="Quick Print" aria-label="Print receipt ${escapeHtml(p.id)}">🖨️</button>
+              <button class="action-btn" onclick="quickWhatsAppReceipt(${jsArg(p.id)})" title="Send WhatsApp Receipt" aria-label="WhatsApp ${escapeHtml(p.id)}" style="color:#16A34A;">💬</button>
             </div>
           </td>
         </tr>

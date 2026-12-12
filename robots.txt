@@ -1,0 +1,17 @@
+# J3 Fitness Studio — crawler policy
+# The admin portal and the JSON API are private: they are excluded here and
+# are additionally protected by the deployment allow-list in scripts/build-static.js.
+
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+
+# Internal documentation and build/audit artefacts are never published.
+Disallow: /audit/
+Disallow: /docs/
+Disallow: /scripts/
+Disallow: /server/
+Disallow: /tests/
+
+Sitemap: https://fitness-club-tarsadi.vercel.app/sitemap.xml

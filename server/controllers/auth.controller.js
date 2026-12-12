@@ -8,9 +8,11 @@
 const bcrypt = require('bcryptjs');
 const { getDatabaseService } = require('../services/database');
 const { WORKSHEETS } = require('../config/constants');
-const { createSession, destroySession, getCookieOptions } = require('../middleware/auth.middleware');
+const { createSession, destroySession, getCookieOptions, revokeUserSessions, clearUserStateCache } = require('../middleware/auth.middleware');
 
-// In-memory account lockout tracker (username -> { attempts, lockedUntil, lastFailed })
+// In-memory account lockout tracker (username -> { attempts, lockedUntil, lastFailed }).
+// This is the fast path; the authoritative lock timestamp is persisted on the
+// AdminUsers row (lockedUntil) so a cold serverless instance cannot reset it.
 const LOGIN_ATTEMPTS = new Map();
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes lockout
@@ -107,6 +109,19 @@ const AuthController = {
       const users = await db.getAll(WORKSHEETS.ADMIN_USERS);
       const user = users.find(u => u.username && u.username.toLowerCase() === normalizedUsername);
 
+      // Durable lockout: an instance that has never seen this username still
+      // refuses to authenticate while the persisted lock window is open.
+      const durableLockUntil = user && user.lockedUntil ? Date.parse(user.lockedUntil) : NaN;
+      if (!Number.isNaN(durableLockUntil) && durableLockUntil > now) {
+        const remainingMinutes = Math.max(1, Math.ceil((durableLockUntil - now) / 60000));
+        return res.status(423).json({
+          success: false,
+          error: `Account is temporarily locked due to ${MAX_FAILED_ATTEMPTS} consecutive failed attempts. Please try again in ${remainingMinutes} minute(s).`,
+          code: 'ACCOUNT_LOCKED',
+          retryAfterMinutes: remainingMinutes
+        });
+      }
+
       // Dummy hash comparison to mitigate user enumeration timing attacks
       const dummyHash = '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy';
       const hashToCompare = user ? user.passwordHash : dummyHash;
@@ -121,6 +136,18 @@ const AuthController = {
         if (record.attempts >= MAX_FAILED_ATTEMPTS) {
           record.lockedUntil = now + LOCKOUT_DURATION_MS;
           LOGIN_ATTEMPTS.set(normalizedUsername, record);
+          // Persist the lock so every instance honours it. Only known accounts are
+          // written to — an unknown username must not create a sheet row.
+          if (user) {
+            try {
+              await db.update(WORKSHEETS.ADMIN_USERS, user.id, {
+                lockedUntil: new Date(record.lockedUntil).toISOString()
+              });
+              clearUserStateCache(user.id);
+            } catch (err) {
+              console.warn('[Auth] Failed to persist lockout timestamp:', err.message);
+            }
+          }
           return res.status(423).json({
             success: false,
             error: `Account locked: ${MAX_FAILED_ATTEMPTS} failed attempts reached. Please wait 15 minutes before retrying.`,
@@ -151,11 +178,12 @@ const AuthController = {
       // Successful login: Reset failed attempts counter
       LOGIN_ATTEMPTS.delete(normalizedUsername);
 
-      // Update last login timestamp in background
+      // Update last login timestamp and lift any expired lock (one write).
+      const loginPatch = { lastLogin: new Date().toISOString() };
+      if (user.lockedUntil) loginPatch.lockedUntil = '';
       try {
-        await db.update(WORKSHEETS.ADMIN_USERS, user.id, {
-          lastLogin: new Date().toISOString()
-        });
+        await db.update(WORKSHEETS.ADMIN_USERS, user.id, loginPatch);
+        if (user.lockedUntil) clearUserStateCache(user.id);
       } catch (err) {
         console.warn('[Auth] Failed to update lastLogin timestamp:', err.message);
       }
@@ -275,18 +303,36 @@ const AuthController = {
 
       const salt = await bcrypt.genSalt(10);
       const passwordHash = await bcrypt.hash(newPassword, salt);
+      // Bumping sessionVersion invalidates every token issued before this change,
+      // on every instance, because each token carries its issuing version.
+      const nextVersion = (Number(user.sessionVersion) || 0) + 1;
       await db.update(WORKSHEETS.ADMIN_USERS, user.id, {
         passwordHash,
+        sessionVersion: nextVersion,
         updatedAt: new Date().toISOString()
       });
 
+      // Drop the cached state and this instance's revocation timestamp so the
+      // freshly issued cookie below is accepted immediately.
+      clearUserStateCache(user.id);
+      revokeUserSessions(user.id, Date.now() - 1000);
+
+      const token = createSession({ ...user, passwordHash: undefined, sessionVersion: nextVersion });
+      res.cookie('gym_session', token, getCookieOptions(req));
+
       return res.json({
         success: true,
-        message: 'Password changed successfully. Your account is now secured with your new password.'
+        message: 'Password changed successfully. Other devices have been signed out.',
+        token
       });
     } catch (err) {
       console.error('[ChangePassword Error]:', err);
-      return res.status(500).json({ success: false, error: err.message });
+      // Never surface internal error text (may include sheet names or paths).
+      return res.status(500).json({
+        success: false,
+        error: 'An internal error occurred while changing the password.',
+        code: 'SERVER_ERROR'
+      });
     }
   }
 };

@@ -43,9 +43,30 @@
   let _isInitialized = false;
   let _initPromise = null;
 
-  // Helper for async network requests with cookie credentials
+  /**
+   * Builds an error that preserves the backend's HTTP status and machine code,
+   * so callers can show the server's own message instead of inventing one.
+   */
+  function apiError(message, status, code) {
+    const err = new Error(message || 'Request failed.');
+    err.name   = 'ApiError';
+    err.status = Number(status) || 0;
+    err.code   = code || 'REQUEST_FAILED';
+    return err;
+  }
+
+  /**
+   * Helper for async network requests with cookie credentials.
+   * Always settles with a parsed payload or throws an ApiError — it never
+   * returns null, because a silent null is what allowed the UI to show
+   * "saved" for writes the backend never accepted.
+   */
   async function apiRequest(endpoint, method = 'GET', body = null) {
-    if (typeof fetch === 'undefined') return null;
+    if (typeof fetch === 'undefined') {
+      throw apiError('This browser does not support the API client.', 0, 'NO_FETCH');
+    }
+
+    let res;
     try {
       const options = {
         method,
@@ -57,21 +78,25 @@
         }
       };
       if (body) options.body = JSON.stringify(body);
-      const res = await fetch(`${API_BASE}${endpoint}`, options);
-      if (!res.ok) {
-        if (res.status === 401) {
-          if (typeof window !== 'undefined' && window.location && window.location.pathname.includes('/admin/') && !window.location.pathname.endsWith('login.html')) {
-            window.location.href = 'login.html';
-          }
-        }
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || `HTTP ${res.status}`);
-      }
-      return await res.json();
-    } catch (err) {
-      console.warn(`[GymDB API] ${method} ${endpoint} failed:`, err.message);
-      return null;
+      res = await fetch(`${API_BASE}${endpoint}`, options);
+    } catch (networkErr) {
+      console.warn(`[GymDB API] ${method} ${endpoint} network failure:`, networkErr.message);
+      throw apiError('Network error — the server could not be reached.', 0, 'NETWORK_ERROR');
     }
+
+    let payload = null;
+    try { payload = await res.json(); } catch (_) { /* empty or non-JSON body */ }
+
+    if (!res.ok) {
+      if (res.status === 401 && typeof window !== 'undefined' && window.location &&
+          window.location.pathname.includes('/admin/') && !window.location.pathname.endsWith('login.html')) {
+        window.location.href = 'login.html';
+      }
+      const message = (payload && (payload.error || payload.errorMessage || payload.message)) || `Request failed (HTTP ${res.status}).`;
+      throw apiError(message, res.status, (payload && payload.code) || `HTTP_${res.status}`);
+    }
+
+    return payload || {};
   }
 
   const GymDB = {
@@ -135,37 +160,32 @@
 
       async create(data) {
         const res = await apiRequest('/members', 'POST', data);
-        if (res && res.success && res.member) {
-          _store.members.push(res.member);
-          return res.member;
+        if (!res || !res.success || !res.member) {
+          throw apiError((res && res.error) || 'Member could not be created.', 0, 'MEMBER_CREATE_FAILED');
         }
-        // Fallback optimistic insert
-        const fallback = { ...data, id: data.id || `GYM-${Date.now().toString(36).toUpperCase()}` };
-        _store.members.push(fallback);
-        return fallback;
+        _store.members.push(res.member);
+        return res.member;
       },
 
       async update(id, data) {
-        const idx = _store.members.findIndex(m => m.id === id || m.memberId === id);
         const res = await apiRequest(`/members/${encodeURIComponent(id)}`, 'PUT', data);
-
-        if (res && res.success && res.member) {
-          if (idx !== -1) _store.members[idx] = res.member;
-          return res.member;
+        if (!res || !res.success || !res.member) {
+          throw apiError((res && res.error) || 'Member could not be updated.', 0, 'MEMBER_UPDATE_FAILED');
         }
-
-        if (idx !== -1) {
-          _store.members[idx] = { ..._store.members[idx], ...data };
-          return _store.members[idx];
-        }
-        return null;
+        const idx = _store.members.findIndex(m => m.id === id || m.memberId === id);
+        if (idx !== -1) _store.members[idx] = res.member;
+        else _store.members.push(res.member);
+        return res.member;
       },
 
       async delete(id) {
+        const res = await apiRequest(`/members/${encodeURIComponent(id)}`, 'DELETE');
+        if (!res || !res.success) {
+          throw apiError((res && res.error) || 'Member could not be deleted.', 0, 'MEMBER_DELETE_FAILED');
+        }
         const idx = _store.members.findIndex(m => m.id === id || m.memberId === id);
         if (idx !== -1) _store.members.splice(idx, 1);
-        const res = await apiRequest(`/members/${encodeURIComponent(id)}`, 'DELETE');
-        return Boolean(res && res.success);
+        return true;
       }
     },
 
@@ -181,33 +201,32 @@
 
       async create(data) {
         const res = await apiRequest('/memberships', 'POST', data);
-        if (res && res.success && res.membership) {
-          _store.memberships.push(res.membership);
-          return res.membership;
+        if (!res || !res.success || !res.membership) {
+          throw apiError((res && res.error) || 'Plan could not be created.', 0, 'PLAN_CREATE_FAILED');
         }
-        _store.memberships.push(data);
-        return data;
+        _store.memberships.push(res.membership);
+        return res.membership;
       },
 
       async update(id, data) {
-        const idx = _store.memberships.findIndex(m => m.id === id);
         const res = await apiRequest(`/memberships/${encodeURIComponent(id)}`, 'PUT', data);
-        if (res && res.success && res.membership) {
-          if (idx !== -1) _store.memberships[idx] = res.membership;
-          return res.membership;
+        if (!res || !res.success || !res.membership) {
+          throw apiError((res && res.error) || 'Plan could not be updated.', 0, 'PLAN_UPDATE_FAILED');
         }
-        if (idx !== -1) {
-          _store.memberships[idx] = { ..._store.memberships[idx], ...data };
-          return _store.memberships[idx];
-        }
-        return null;
+        const idx = _store.memberships.findIndex(m => m.id === id);
+        if (idx !== -1) _store.memberships[idx] = res.membership;
+        else _store.memberships.push(res.membership);
+        return res.membership;
       },
 
       async delete(id) {
+        const res = await apiRequest(`/memberships/${encodeURIComponent(id)}`, 'DELETE');
+        if (!res || !res.success) {
+          throw apiError((res && res.error) || 'Plan could not be deleted.', 0, 'PLAN_DELETE_FAILED');
+        }
         const idx = _store.memberships.findIndex(m => m.id === id);
         if (idx !== -1) _store.memberships.splice(idx, 1);
-        const res = await apiRequest(`/memberships/${encodeURIComponent(id)}`, 'DELETE');
-        return Boolean(res && res.success);
+        return true;
       }
     },
 
@@ -227,39 +246,32 @@
 
       async create(data) {
         const res = await apiRequest('/payments', 'POST', data);
-        if (res && res.success && res.payment) {
-          _store.payments.push(res.payment);
-          // Update member balance in store
-          if (res.member) {
-            const mIdx = _store.members.findIndex(m => m.id === res.member.id);
-            if (mIdx !== -1) _store.members[mIdx] = res.member;
-          }
-          return res.payment;
+        if (!res || !res.success || !res.payment) {
+          throw apiError((res && res.error) || 'Payment could not be recorded.', 0, 'PAYMENT_CREATE_FAILED');
         }
-
-        const fallback = {
-          ...data,
-          id: `RCP-${Date.now().toString(36).toUpperCase()}`,
-          date: data.date || GymDB.getLocalDate(),
-          status: 'Paid',
-          createdAt: new Date().toISOString()
-        };
-        _store.payments.push(fallback);
-        return fallback;
+        _store.payments.push(res.payment);
+        // The backend returns the reconciled member; mirror it so balances stay exact.
+        if (res.member) {
+          const mIdx = _store.members.findIndex(m => m.id === res.member.id);
+          if (mIdx !== -1) _store.members[mIdx] = res.member;
+          else _store.members.push(res.member);
+        }
+        return res.payment;
       },
 
       async update(id, data) {
-        const idx = _store.payments.findIndex(p => p.id === id);
         const res = await apiRequest(`/payments/${encodeURIComponent(id)}`, 'PUT', data);
-        if (res && res.success && res.payment) {
-          if (idx !== -1) _store.payments[idx] = res.payment;
-          return res.payment;
+        if (!res || !res.success || !res.payment) {
+          throw apiError((res && res.error) || 'Payment could not be updated.', 0, 'PAYMENT_UPDATE_FAILED');
         }
-        if (idx !== -1) {
-          _store.payments[idx] = { ..._store.payments[idx], ...data };
-          return _store.payments[idx];
+        const idx = _store.payments.findIndex(p => p.id === id);
+        if (idx !== -1) _store.payments[idx] = res.payment;
+        else _store.payments.push(res.payment);
+        if (res.member) {
+          const mIdx = _store.members.findIndex(m => m.id === res.member.id);
+          if (mIdx !== -1) _store.members[mIdx] = res.member;
         }
-        return null;
+        return res.payment;
       }
     },
 
@@ -275,54 +287,45 @@
 
       async create(data) {
         const res = await apiRequest('/inquiries', 'POST', data);
-        if (res && res.success && res.inquiry) {
-          _store.inquiries.push(res.inquiry);
-          return res.inquiry;
+        if (!res || !res.success || !res.inquiry) {
+          throw apiError((res && res.error) || 'Inquiry could not be submitted.', 0, 'INQUIRY_CREATE_FAILED');
         }
-        const fallback = {
-          ...data,
-          id: `INQ-${Date.now().toString(36).toUpperCase()}`,
-          date: data.date || GymDB.getLocalDate(),
-          status: 'New',
-          createdAt: new Date().toISOString()
-        };
-        _store.inquiries.push(fallback);
-        return fallback;
+        _store.inquiries.push(res.inquiry);
+        return res.inquiry;
       },
 
       async update(id, data) {
-        const idx = _store.inquiries.findIndex(i => i.id === id);
         const res = await apiRequest(`/inquiries/${encodeURIComponent(id)}`, 'PUT', data);
-        if (res && res.success && res.inquiry) {
-          if (idx !== -1) _store.inquiries[idx] = res.inquiry;
-          return res.inquiry;
+        if (!res || !res.success || !res.inquiry) {
+          throw apiError((res && res.error) || 'Inquiry could not be updated.', 0, 'INQUIRY_UPDATE_FAILED');
         }
-        if (idx !== -1) {
-          _store.inquiries[idx] = { ..._store.inquiries[idx], ...data };
-          return _store.inquiries[idx];
-        }
-        return null;
+        const idx = _store.inquiries.findIndex(i => i.id === id);
+        if (idx !== -1) _store.inquiries[idx] = res.inquiry;
+        else _store.inquiries.push(res.inquiry);
+        return res.inquiry;
       },
 
       async convert(id, conversionData = {}) {
         const res = await apiRequest(`/inquiries/${encodeURIComponent(id)}/convert`, 'POST', conversionData);
-        if (res && res.success) {
-          if (res.member) {
-            const mIdx = _store.members.findIndex(m => m.id === res.member.id);
-            if (mIdx !== -1) _store.members[mIdx] = res.member;
-            else _store.members.push(res.member);
-          }
-          if (res.inquiry) {
-            const iIdx = _store.inquiries.findIndex(i => i.id === res.inquiry.id);
-            if (iIdx !== -1) _store.inquiries[iIdx] = res.inquiry;
-          }
-          return res;
+        if (!res || !res.success) {
+          throw apiError((res && res.error) || 'Failed to convert inquiry.', 0, 'INQUIRY_CONVERT_FAILED');
         }
-        throw new Error((res && res.error) || 'Failed to convert inquiry.');
+        if (res.member) {
+          const mIdx = _store.members.findIndex(m => m.id === res.member.id);
+          if (mIdx !== -1) _store.members[mIdx] = res.member;
+          else _store.members.push(res.member);
+        }
+        if (res.inquiry) {
+          const iIdx = _store.inquiries.findIndex(i => i.id === res.inquiry.id);
+          if (iIdx !== -1) _store.inquiries[iIdx] = res.inquiry;
+        }
+        return res;
       }
     },
 
-    // ── Reminders Repository ─────────────────────────────────────
+    // ── Reminder & Message Cache ─────────────────────────────────
+    // Durable rows are written by the backend (/api/email/send, /api/email/bulk).
+    // These helpers only keep the in-memory view aligned for dedupe checks.
     reminders: {
       getAll() {
         return [..._store.reminders];
@@ -335,6 +338,22 @@
           r.targetDate === targetDate &&
           (!channel || r.channel === channel)
         );
+      },
+
+      record(entry = {}) {
+        _store.reminders.push({ ...entry, sentAt: entry.sentAt || new Date().toISOString() });
+        return true;
+      }
+    },
+
+    messages: {
+      getAll() {
+        return [..._store.messages];
+      },
+
+      log(entry = {}) {
+        _store.messages.push({ ...entry, sentAt: entry.sentAt || new Date().toISOString() });
+        return true;
       }
     },
 
@@ -345,8 +364,12 @@
       },
 
       async update(data) {
-        _store.settings = { ..._store.settings, ...data };
-        await apiRequest('/settings', 'PUT', data);
+        const res = await apiRequest('/settings', 'PUT', data);
+        if (!res || !res.success) {
+          throw apiError((res && res.error) || 'Settings could not be saved.', 0, 'SETTINGS_UPDATE_FAILED');
+        }
+        // The endpoint returns only a message, so mirror the accepted payload.
+        _store.settings = { ..._store.settings, ...(res.settings || data) };
         return _store.settings;
       }
     }

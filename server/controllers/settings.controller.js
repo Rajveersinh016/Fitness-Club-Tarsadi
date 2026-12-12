@@ -26,7 +26,7 @@ const SettingsController = {
       return res.json({ success: true, settings: settingsObj });
     } catch (err) {
       console.error('[Settings Get Error]:', err);
-      return res.status(500).json({ success: false, error: err.message });
+      return res.status(500).json({ success: false, error: 'An internal server error occurred. Please retry.', code: 'SERVER_ERROR' });
     }
   },
 
@@ -57,7 +57,7 @@ const SettingsController = {
       return res.json({ success: true, message: 'Settings saved successfully.' });
     } catch (err) {
       console.error('[Settings Update Error]:', err);
-      return res.status(500).json({ success: false, error: err.message });
+      return res.status(500).json({ success: false, error: 'An internal server error occurred. Please retry.', code: 'SERVER_ERROR' });
     }
   }
 };

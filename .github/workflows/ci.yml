@@ -1,0 +1,78 @@
+# J3 Fitness Studio — Continuous Integration
+#
+# Scope and hard limits:
+#   * No production credentials are ever provided to this workflow.
+#   * Google Sheets is disabled, so production data is unreachable.
+#   * The email provider is stubbed by the test suite; no real message can be sent.
+#   * Nothing is deployed from CI. Deployment stays a manual, owner-approved step.
+#
+# The workflow only proves that the repository is buildable, syntactically valid,
+# testable and safe to publish.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Syntax, tests and deploy allow-list
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      NODE_ENV: test
+      GOOGLE_SHEETS_ENABLED: 'false'
+      ENFORCE_GOOGLE_SHEETS: 'false'
+      SESSION_SECRET: ci-only-session-secret-not-used-in-production
+      LOCAL_DB_PATH: ${{ runner.temp }}/j3-ci-db.json
+      CI: 'true'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Use Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install root dependencies (reproducible)
+        run: npm ci --no-audit --fund=false
+
+      - name: Install backend dependencies (reproducible)
+        run: npm ci --prefix server --no-audit --fund=false
+
+      - name: Syntax check every JavaScript file
+        run: |
+          set -euo pipefail
+          find . \
+            -path ./node_modules -prune -o \
+            -path ./server/node_modules -prune -o \
+            -path ./dist -prune -o \
+            -name '*.js' -print0 \
+            | xargs -0 -n1 node --check
+          echo "Syntax OK"
+
+      - name: Automated test suite (isolated temporary database)
+        run: npm test
+
+      - name: Static deployment build
+        run: npm run build
+
+      - name: Verify the deploy output publishes nothing private
+        run: node scripts/verify-dist.js
+
+      - name: Verify no credential file is tracked by Git
+        run: node scripts/check-tracked-credentials.js

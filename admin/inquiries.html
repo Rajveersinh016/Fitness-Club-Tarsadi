@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex">
   <title>Inquiries | J3 Fitness Studio Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap">
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/admin.css">
   <link rel="stylesheet" href="../css/responsive.css">
@@ -190,10 +193,10 @@ window.GymDB.ready.then(() => {
         <td><span class="badge badge-${statusCls[i.status] || 'neutral'}">${escapeHtml(i.status)}</span></td>
         <td>
           <div class="table-actions">
-            <button class="action-btn view" onclick="openInqModal('${escapeHtml(i.id)}')" title="View Details" aria-label="View inquiry from ${escapeHtml(i.name)}">👁</button>
+            <button class="action-btn view" onclick="openInqModal(${jsArg(i.id)})" title="View Details" aria-label="View inquiry from ${escapeHtml(i.name)}">👁</button>
             
             ${i.status !== 'Converted' && i.status !== 'Closed'
-              ? `<button class="action-btn" onclick="updateInqStatus('${escapeHtml(i.id)}', 'Contacted')" title="Mark Contacted" aria-label="Mark contacted">📞</button>`
+              ? `<button class="action-btn" onclick="updateInqStatus(${jsArg(i.id)}, 'Contacted')" title="Mark Contacted" aria-label="Mark contacted">📞</button>`
               : ''}
           </div>
         </td>
@@ -225,8 +228,8 @@ window.GymDB.ready.then(() => {
       </div>
       <div style="margin-top: var(--space-5);">
         <label class="form-label" for="inq-notes-edit">Add / Edit Notes</label>
-        <textarea id="inq-notes-edit" class="form-textarea" style="min-height:80px;">${i.notes || ''}</textarea>
-        <button class="btn btn-secondary btn-sm" style="margin-top:var(--space-2);" onclick="saveInqNotes('${id}')">Save Notes</button>
+        <textarea id="inq-notes-edit" class="form-textarea" style="min-height:80px;">${escapeHtml(i.notes || '')}</textarea>
+        <button class="btn btn-secondary btn-sm" style="margin-top:var(--space-2);" onclick="saveInqNotes(${jsArg(id)})">Save Notes</button>
       </div>
     `;
 

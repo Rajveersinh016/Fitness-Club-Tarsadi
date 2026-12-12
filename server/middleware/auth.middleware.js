@@ -18,6 +18,14 @@ const SESSION_REFRESH_THRESHOLD_SEC = 10 * 60; // Refresh cookie if older than 1
 // In-memory revocation list for explicit logouts within active warm instance
 const REVOKED_TOKENS = new Map();
 
+// Per-user revocation (immediate on this instance) and a short-lived cache of the
+// durable user state stored in the AdminUsers worksheet. The cache keeps the
+// Sheets read cost to at most one read per 30 s per user.
+const USER_REVOKED_AT = new Map();
+const USER_STATE_CACHE = new Map();
+const USER_STATE_TTL_MS = 30 * 1000;
+const STATE_CHECK_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
 let _warnedDefaultSecret = false;
 
 function getJwtSecret() {
@@ -71,7 +79,8 @@ function createSession(user) {
     username: user.username,
     role: user.role || ROLES.STAFF,
     fullName: user.fullName || user.name || user.username,
-    email: user.email || ''
+    email: user.email || '',
+    sessionVersion: Number(user.sessionVersion) || 0
   };
   return jwt.sign(payload, getJwtSecret(), {
     algorithm: 'HS256',
@@ -94,6 +103,7 @@ function getSession(token) {
       role: decoded.role || ROLES.STAFF,
       fullName: decoded.fullName || decoded.username,
       email: decoded.email || '',
+      sessionVersion: decoded.sessionVersion,
       iat: decoded.iat,
       exp: decoded.exp
     };
@@ -115,6 +125,75 @@ function destroySession(token) {
 }
 
 /**
+ * Invalidates every outstanding token for one user on this instance, and clears
+ * the cached state so the next request re-reads AdminUsers.
+ * Used by password change, deactivation and role change.
+ */
+function revokeUserSessions(userId, atMs) {
+  if (!userId) return false;
+  USER_REVOKED_AT.set(String(userId), Number(atMs) || Date.now());
+  USER_STATE_CACHE.delete(String(userId));
+  return true;
+}
+
+function clearUserStateCache(userId) {
+  if (userId === undefined) USER_STATE_CACHE.clear();
+  else USER_STATE_CACHE.delete(String(userId));
+}
+
+/**
+ * Reads the durable account state (existence, status, sessionVersion) for a
+ * user, cached for USER_STATE_TTL_MS. Throws only if the database is unreachable.
+ */
+async function loadUserState(userId) {
+  const key = String(userId);
+  const now = Date.now();
+  const cached = USER_STATE_CACHE.get(key);
+  if (cached && (now - cached.checkedAt) < USER_STATE_TTL_MS) return cached;
+
+  const { getDatabaseService } = require('../services/database');
+  const { WORKSHEETS } = require('../config/constants');
+  const users = await getDatabaseService().getAll(WORKSHEETS.ADMIN_USERS);
+  // NOTE: getAll() is served from the shared read cache (60 s local / 2 s Vercel),
+  // so state changes are visible within one cache window on other instances. The
+  // per-request cache below is deliberately shorter for same-instance reads.
+  const user = (users || []).find(u => String(u.id) === key);
+
+  const rawVersion = user ? user.sessionVersion : undefined;
+  const state = {
+    checkedAt: now,
+    active: Boolean(user) && String(user.status || 'Active').toLowerCase() !== 'inactive',
+    version: (rawVersion === undefined || rawVersion === null || rawVersion === '') ? null : Number(rawVersion),
+    role: user ? user.role : null
+  };
+  USER_STATE_CACHE.set(key, state);
+  return state;
+}
+
+/**
+ * Endpoints that must stay reachable regardless of the caller's account state.
+ * login/logout are unauthenticated anyway; health is a liveness probe.
+ */
+const STATE_CHECK_EXEMPT = ['/api/health', '/api/auth/login', '/api/auth/logout'];
+
+/**
+ * Durable state is checked on every authenticated surface that can touch data:
+ * all API traffic except the exempt endpoints above, plus admin document loads.
+ * Read-only GETs are included on purpose — a revoked token must not keep reading
+ * member PII and payment history until it expires.
+ *
+ * Cost is bounded: loadUserState() is memoised for USER_STATE_TTL_MS and the
+ * underlying AdminUsers read is served by the database read cache.
+ */
+function needsStateCheck(req) {
+  if (STATE_CHECK_METHODS.has(String(req.method || 'GET').toUpperCase())) return true;
+  const p = String(req.path || req.originalUrl || '');
+  if (p.startsWith('/admin/')) return true;
+  if (!p.startsWith('/api/')) return false;
+  return !STATE_CHECK_EXEMPT.some(exempt => p === exempt || p.startsWith(`${exempt}/`));
+}
+
+/**
  * Middleware: Parses session from HTTP-only cookie or Authorization header
  */
 async function authenticate(req, res, next) {
@@ -127,6 +206,38 @@ async function authenticate(req, res, next) {
   if (token) {
     const session = getSession(token);
     if (session) {
+      // Per-user revocation (password change / deactivation / role change).
+      // Instant on this instance; the sessionVersion claim covers other instances.
+      const revokedAt = USER_REVOKED_AT.get(String(session.userId));
+      if (revokedAt && session.iat && (session.iat * 1000) < revokedAt) {
+        req.user = null;
+        return next();
+      }
+
+      if (needsStateCheck(req)) {
+        let state = null;
+        try {
+          state = await loadUserState(session.userId);
+        } catch (_) {
+          // Fail open on a database outage: an unreachable sheet must not lock
+          // every admin out. The token signature and expiry still hold.
+          state = null;
+        }
+        if (state) {
+          const versionMismatch = state.version !== null
+            && session.sessionVersion !== undefined
+            && Number(session.sessionVersion) !== state.version;
+          // A downgraded or changed role must not keep the privileges baked into
+          // an older token; the two-hour token lifetime is too long for that.
+          const roleMismatch = Boolean(state.role) && Boolean(session.role)
+            && String(state.role).toLowerCase() !== String(session.role).toLowerCase();
+          if (!state.active || versionMismatch || roleMismatch) {
+            req.user = null;
+            return next();
+          }
+        }
+      }
+
       req.user = session;
       req.sessionToken = token;
 
@@ -138,7 +249,10 @@ async function authenticate(req, res, next) {
           username: session.username,
           role: session.role,
           fullName: session.fullName,
-          email: session.email
+          email: session.email,
+          // Must be carried over: dropping it would silently disable the
+          // version check for every refreshed token.
+          sessionVersion: session.sessionVersion
         });
         res.cookie('gym_session', refreshed, getCookieOptions(req));
       }
@@ -197,6 +311,8 @@ module.exports = {
   createSession,
   getSession,
   destroySession,
+  revokeUserSessions,
+  clearUserStateCache,
   getCookieOptions,
   authenticate,
   requireAuth,

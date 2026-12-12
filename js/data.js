@@ -109,7 +109,11 @@ const GYM_CONFIG = {
    ============================================================ */
 
 function getTodayDate() {
-  return new Date().toISOString().split('T')[0];
+  // The gym operates on Asia/Kolkata time (UTC+05:30). Using the UTC date directly
+  // made every late-evening IST action roll over to "tomorrow" — audit FIN-06.
+  const now = new Date();
+  const ist = new Date(now.getTime() + (5 * 60 + 30) * 60 * 1000);
+  return ist.toISOString().split('T')[0];
 }
 
 function formatDate(dateStr) {
@@ -236,6 +240,7 @@ function getDashboardStats() {
 
 function getRevenueData() {
   const payments = getPayments().filter(p => p.status === 'Paid');
+  const members  = getMembers();
   const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const months = [];
   const collected = [];
@@ -253,20 +258,36 @@ function getRevenueData() {
       .reduce((s, p) => s + (Number(p.amount) || 0), 0);
     collected.push(monthSum);
 
-    // Approximate pending dues for that month period
-    pending.push(0);
+    // Outstanding dues attributed to the month their due date falls in.
+    // Previously this series was hard-coded to 0 (audit FIN-04).
+    const monthPending = members
+      .filter(m => m.feeDueDate && String(m.feeDueDate).startsWith(mStr))
+      .reduce((s, m) => s + (Number(m.pendingAmount) || 0), 0);
+    pending.push(Math.round(monthPending * 100) / 100);
   }
 
   return { months, collected, pending };
 }
 
-function exportCSV(headers, rows, filename = 'data.csv') {
-  const csvContent = [
-    headers.map(h => `"${h}"`).join(','),
-    ...rows.map(row => row.map(cell => `"${String(cell || '').replace(/"/g, '""')}"`).join(','))
-  ].join('\n');
+/**
+ * RFC 4180 cell encoder with spreadsheet formula neutralisation.
+ * A member named "=HYPERLINK(...)" must never execute when the export is opened.
+ */
+function csvCell(value) {
+  if (value === null || value === undefined) return '""';
+  let cell = String(value);
+  if (/^[=+\-@\t\r]/.test(cell)) cell = "'" + cell;
+  return '"' + cell.replace(/"/g, '""') + '"';
+}
 
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+function exportCSV(headers, rows, filename = 'data.csv') {
+  const lines = [
+    (headers || []).map(csvCell).join(','),
+    ...(rows || []).map(row => (row || []).map(csvCell).join(','))
+  ];
+
+  // BOM keeps Excel reading the file as UTF-8 (₹ and Devanagari names).
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.setAttribute('href', url);
@@ -274,6 +295,7 @@ function exportCSV(headers, rows, filename = 'data.csv') {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 /* ============================================================
@@ -342,6 +364,7 @@ if (typeof window !== 'undefined') {
   window.getDaysUntilExpiry = getDaysUntilExpiry;
   window.getInitials = getInitials;
   window.exportCSV = exportCSV;
+  window.csvCell = csvCell;
   window.getCurrentUser = getCurrentUser;
   window.isAuthenticated = isAuthenticated;
   window.checkAuthSession = checkAuthSession;

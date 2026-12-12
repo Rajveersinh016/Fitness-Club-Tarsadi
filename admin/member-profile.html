@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex">
   <title>Member Profile | J3 Fitness Studio Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap">
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/admin.css">
   <link rel="stylesheet" href="../css/responsive.css">
@@ -187,9 +190,8 @@ window.GymDB.ready.then(() => {
         </div>
       </div>
       <div class="profile-actions">
-        <button class="btn btn-secondary btn-sm" onclick="openEmailReminder('${escapeHtml(member.id)}')">✉️ Email Reminder</button>
-        <button class="btn btn-secondary btn-sm" onclick="openEmailReminder(\`${escapeHtml(member.id)}\`)">✉️ Email</button>
-        <button class="btn btn-primary btn-sm"   onclick="openReceiptModal('${escapeHtml(member.id)}')">🧾 View Receipt</button>
+        <button class="btn btn-secondary btn-sm" onclick="openEmailReminder(${jsArg(member.id)})">✉️ Email Reminder</button>
+        <button class="btn btn-primary btn-sm"   onclick="openReceiptModal(${jsArg(member.id)})">🧾 View Receipt</button>
       </div>
     </div>
 
@@ -273,7 +275,7 @@ window.GymDB.ready.then(() => {
                     <td><span class="badge badge-${p.status === 'Paid' ? 'success' : p.status === 'Overdue' ? 'danger' : 'warning'}">${p.status}</span></td>
                     <td>
                       ${p.status === 'Paid'
-                        ? `<button class="action-btn" onclick="openReceiptModal('${member.id}', '${p.id}')" title="View Receipt" aria-label="View receipt ${p.id}">🧾</button>`
+                        ? `<button class="action-btn" onclick="openReceiptModal(${jsArg(member.id)}, ${jsArg(p.id)})" title="View Receipt" aria-label="View receipt ${escapeHtml(p.id)}">🧾</button>`
                         : ``
                       }
                     </td>

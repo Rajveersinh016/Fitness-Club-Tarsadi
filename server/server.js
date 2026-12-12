@@ -21,6 +21,7 @@ const rateLimit = require('express-rate-limit');
 const { authenticate, requireAuth, getSession } = require('./middleware/auth.middleware');
 const { getDatabaseService } = require('./services/database');
 const { WORKSHEETS } = require('./config/constants');
+const finance = require('./services/finance.service');
 
 // Route modules
 const authRoutes = require('./routes/auth.routes');
@@ -32,9 +33,19 @@ const settingsRoutes = require('./routes/settings.routes');
 const systemRoutes = require('./routes/system.routes');
 const emailRoutes = require('./routes/email.routes');
 const smsRoutes = require('./routes/sms.routes');
+const internalRoutes = require('./routes/internal.routes');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+// Admin portal pages are NEVER published as static assets. They are delivered by
+// this function only after the session guard below has accepted the request.
+const ADMIN_DIR = path.resolve(__dirname, '..', 'admin');
+const ADMIN_PAGES = new Set([
+  'login.html', 'dashboard.html', 'members.html', 'member-profile.html',
+  'plans.html', 'fees.html', 'payments.html', 'receipts.html', 'reports.html',
+  'inquiries.html', 'settings.html'
+]);
 
 // Trust reverse proxies (Vercel Edge / Nginx / Cloudflare) so rate-limit & req.secure work accurately
 app.set('trust proxy', 1);
@@ -53,11 +64,21 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 // Enterprise Content Security Policy & Security Headers via Helmet
+//
+// NOTE (verified by the browser suite): Helmet 8 defaults script-src-attr to
+// 'none'. Because that directive does NOT inherit 'unsafe-inline' from
+// script-src, every inline onclick handler in the admin pages was silently
+// blocked — all action buttons, filters, modals and the gallery were dead.
+// They are permitted explicitly below. Every value interpolated into a handler
+// is encoded with jsArg() (see js/main.js), which is what actually removes the
+// injection risk; moving the remaining handlers to delegated listeners is the
+// documented follow-up in README ("Remaining limitations").
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'", "'unsafe-inline'"],
+      scriptSrcAttr: ["'unsafe-inline'"],
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
       imgSrc: ["'self'", "data:", "https:", "blob:"],
@@ -117,6 +138,31 @@ app.use(cookieParser());
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
+// ─────────────────────────────────────────────────────────────
+// CSRF DEFENCE: reject state-changing requests that a browser marks as coming
+// from a foreign origin. SameSite=Lax already blocks most cookie-bearing
+// cross-site POSTs; this closes the gap for browsers that still send them and
+// for scripted clients that set Origin explicitly. Requests without an Origin
+// header (curl, server-to-server, some mobile clients) are unaffected.
+// ─────────────────────────────────────────────────────────────
+const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const isAllowedOrigin = (origin, host) => {
+  if (!origin) return true;
+  if (allowedOrigins.includes(origin)) return true;
+  if (!host) return false;
+  return origin === `https://${host}` || origin === `http://${host}`;
+};
+
+app.use((req, res, next) => {
+  if (!UNSAFE_METHODS.has(req.method)) return next();
+  if (isAllowedOrigin(req.headers.origin, req.headers.host)) return next();
+  return res.status(403).json({
+    success: false,
+    error: 'Cross-origin request blocked. Reload the application and try again.',
+    code: 'ORIGIN_NOT_ALLOWED'
+  });
+});
+
 // Global Authentication parser (populates req.user if session cookie/token present)
 app.use(authenticate);
 
@@ -133,6 +179,28 @@ const globalApiLimiter = rateLimit({
   legacyHeaders: false
 });
 app.use('/api', globalApiLimiter);
+
+// Internal bookkeeping fields must never leave the server. `_rowNumber` is a
+// Google Sheets row pointer: leaking it discloses storage internals (SEC-11).
+const INTERNAL_FIELDS = new Set(['_rowNumber']);
+
+function stripInternalFields(value, depth = 0) {
+  if (!value || typeof value !== 'object' || depth > 12) return value;
+  if (Array.isArray(value)) return value.map(item => stripInternalFields(item, depth + 1));
+  if (value instanceof Date || Buffer.isBuffer(value)) return value;
+  const out = {};
+  for (const key of Object.keys(value)) {
+    if (INTERNAL_FIELDS.has(key)) continue;
+    out[key] = stripInternalFields(value[key], depth + 1);
+  }
+  return out;
+}
+
+app.use('/api', (req, res, next) => {
+  const json = res.json.bind(res);
+  res.json = (body) => json(stripInternalFields(body));
+  next();
+});
 
 // API payloads are session-scoped and change constantly: never let the browser or
 // any proxy cache them, otherwise the dashboard can paint stale zeroed data.
@@ -165,6 +233,9 @@ app.use('/api/memberships', membershipRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/email', emailRoutes);
 app.use('/api/sms', smsRoutes);
+// Optional automation surface — inert (404) unless an owner enables it with
+// REMINDER_AUTOMATION_ENABLED + REMINDER_CRON_TOKEN.
+app.use('/api/internal', internalRoutes);
 app.use('/api', systemRoutes);
 
 // High-performance single-roundtrip bridge for GymDB frontend sync (Strictly Protected)
@@ -190,7 +261,9 @@ app.get('/api/sync/all', requireAuth, syncLimiter, async (req, res) => {
     }
 
     const data = {
-      members: allData[WORKSHEETS.MEMBERS] || [],
+      // Status fields are derived at read time so "Expired" / "Overdue" appear
+      // without a scheduler (serverless deployment — audit DB-09, FT-02).
+      members: (allData[WORKSHEETS.MEMBERS] || []).map(m => finance.memberView(m)),
       memberships: allData[WORKSHEETS.MEMBERSHIPS] || [],
       payments: allData[WORKSHEETS.PAYMENTS] || [],
       inquiries: allData[WORKSHEETS.INQUIRIES] || [],
@@ -268,10 +341,9 @@ app.use('/admin', (req, res, next) => {
 });
 
 app.get('/admin', (req, res) => {
-  const token = req.cookies?.gym_session ||
-    (req.headers.authorization && req.headers.authorization.replace('Bearer ', ''));
-  const session = token ? getSession(token) : null;
-  if (session) {
+  // req.user is populated by the authenticate middleware, which has already
+  // applied the durable account-state check for /admin/ requests.
+  if (req.user) {
     return res.redirect('/admin/dashboard.html');
   }
   return res.redirect('/admin/login.html');
@@ -290,19 +362,51 @@ app.use('/admin', (req, res, next) => {
     return next();
   }
 
-  // Check valid active session
-  const token = req.cookies?.gym_session ||
-    (req.headers.authorization && req.headers.authorization.replace('Bearer ', ''));
-  const session = token ? getSession(token) : null;
-
-  if (!session) {
+  // Check valid active session (req.user includes the durable state check:
+  // deactivated, revoked or password-changed sessions are already empty here).
+  if (!req.user) {
     return res.redirect('/admin/login.html');
   }
 
   next();
 });
 
-// Serve frontend static files
+// ─────────────────────────────────────────────────────────────
+// ADMIN PAGE DELIVERY (deployment-compatible server-side protection)
+// On Vercel, /admin/* is rewritten to this function instead of being
+// published as a static asset (see vercel.json + scripts/build-static.js),
+// so the authenticated guard above is the only route to these pages.
+// Only allow-listed page names are resolvable — no path traversal is possible.
+// ─────────────────────────────────────────────────────────────
+app.get(/^\/admin\/([a-z0-9-]+)\.html$/, (req, res, next) => {
+  const page = `${req.params[0]}.html`;
+  if (!ADMIN_PAGES.has(page)) return next();
+
+  res.set({
+    'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate, private',
+    'X-Robots-Tag': 'noindex, nofollow, noarchive'
+  });
+
+  if (page === 'login.html') {
+    return res.sendFile(path.join(ADMIN_DIR, page));
+  }
+
+  const token = req.cookies?.gym_session ||
+    (req.headers.authorization && req.headers.authorization.replace('Bearer ', ''));
+  if (!req.user || !token) {
+    return res.redirect('/admin/login.html');
+  }
+
+  return res.sendFile(path.join(ADMIN_DIR, page), (err) => {
+    if (err && !res.headersSent) {
+      console.error('[Admin] Unable to deliver page', page, 'from', ADMIN_DIR, '-', err.message);
+      res.status(503).send('Admin portal is temporarily unavailable. Please contact the administrator.');
+    }
+  });
+});
+
+// Serve frontend static files (registered AFTER the admin page route so that
+// every /admin/*.html request goes through the authenticated handler above).
 app.use(express.static(path.resolve(__dirname, '..'), {
   dotfiles: 'deny',
   index: ['index.html']

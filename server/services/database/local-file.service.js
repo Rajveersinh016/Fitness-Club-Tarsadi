@@ -10,9 +10,11 @@ const path = require('path');
 const WriteQueue = require('../../utils/write-queue');
 const { WORKSHEETS, ID_PREFIXES } = require('../../config/constants');
 
-const DB_PATH = process.env.VERCEL
+// Priority: explicit override (tests / isolated environments) -> serverless temp
+// storage -> the workspace development database.
+const DB_PATH = process.env.LOCAL_DB_PATH || (process.env.VERCEL
   ? '/tmp/j3-fitness-db.json'
-  : path.join(__dirname, '../../../data/db.json');
+  : path.join(__dirname, '../../../data/db.json'));
 
 const DEFAULT_STATE = {
   [WORKSHEETS.MEMBERS]: [],
@@ -49,36 +51,69 @@ class LocalFileService {
 
   async readDb() {
     await this.ensureDb();
+    let lastErr = null;
+    // A concurrent atomic replace can make a read observe a transient state, so
+    // retry briefly. If the file is still unreadable we throw rather than
+    // return an empty database — silently continuing would overwrite real data.
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      try {
+        const content = await fs.readFile(DB_PATH, 'utf8');
+        const data = JSON.parse(content);
+        // Migrate legacy lowercase collection names if needed
+        if (data.members && !data[WORKSHEETS.MEMBERS]) data[WORKSHEETS.MEMBERS] = data.members;
+        if (data.memberships && !data[WORKSHEETS.MEMBERSHIPS]) data[WORKSHEETS.MEMBERSHIPS] = data.memberships;
+        if (data.payments && !data[WORKSHEETS.PAYMENTS]) data[WORKSHEETS.PAYMENTS] = data.payments;
+        if (data.inquiries && !data[WORKSHEETS.INQUIRIES]) data[WORKSHEETS.INQUIRIES] = data.inquiries;
+        if (data.reminders && !data[WORKSHEETS.REMINDERS]) data[WORKSHEETS.REMINDERS] = data.reminders;
+        if (data.messages && !data[WORKSHEETS.MESSAGES]) data[WORKSHEETS.MESSAGES] = data.messages;
+        return data;
+      } catch (err) {
+        lastErr = err;
+        if (attempt < 5) await new Promise(r => setTimeout(r, 20 * attempt));
+      }
+    }
+    console.error('[LocalFileDB] Read error:', lastErr && lastErr.message);
+    throw new Error(`Local database is unreadable: ${lastErr && lastErr.message}`);
+  }
+
+  /**
+   * Atomically replaces the JSON file: write a sibling temp file, then rename.
+   * A non-atomic write let a concurrent reader observe a truncated file (and a
+   * retry could then persist that partial state over real data).
+   */
+  async writeDb(data) {
+    const jsonStr = JSON.stringify(data, null, 2);
+    const dir = path.dirname(DB_PATH);
+    await fs.mkdir(dir, { recursive: true });
+    const tmpPath = `${DB_PATH}.${process.pid}.${Date.now()}.tmp`;
     try {
-      const content = await fs.readFile(DB_PATH, 'utf8');
-      const data = JSON.parse(content);
-      // Migrate legacy lowercase collection names if needed
-      if (data.members && !data[WORKSHEETS.MEMBERS]) data[WORKSHEETS.MEMBERS] = data.members;
-      if (data.memberships && !data[WORKSHEETS.MEMBERSHIPS]) data[WORKSHEETS.MEMBERSHIPS] = data.memberships;
-      if (data.payments && !data[WORKSHEETS.PAYMENTS]) data[WORKSHEETS.PAYMENTS] = data.payments;
-      if (data.inquiries && !data[WORKSHEETS.INQUIRIES]) data[WORKSHEETS.INQUIRIES] = data.inquiries;
-      if (data.reminders && !data[WORKSHEETS.REMINDERS]) data[WORKSHEETS.REMINDERS] = data.reminders;
-      if (data.messages && !data[WORKSHEETS.MESSAGES]) data[WORKSHEETS.MESSAGES] = data.messages;
-      return data;
+      await fs.writeFile(tmpPath, jsonStr, 'utf8');
+      await this.renameWithRetry(tmpPath, DB_PATH);
+      return true;
     } catch (err) {
-      console.error('[LocalFileDB] Read error:', err.message);
-      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      try { await fs.unlink(tmpPath); } catch (_) { /* best effort */ }
+      throw err;
     }
   }
 
-  async writeDb(data) {
-    const jsonStr = JSON.stringify(data, null, 2);
-    await fs.mkdir(path.dirname(DB_PATH), { recursive: true });
-    for (let attempt = 1; attempt <= 3; attempt++) {
+  /**
+   * Windows refuses or fails a rename whose destination is open for reading by
+   * another request (EPERM/EBUSY/EACCES). Readers are concurrent with writes by
+   * design, so treat those codes as transient and retry with a short backoff
+   * instead of failing an otherwise committed transaction.
+   */
+  async renameWithRetry(from, to) {
+    const retryable = new Set(['EPERM', 'EBUSY', 'EACCES', 'ENOTEMPTY']);
+    const attempts = 15;
+    for (let attempt = 1; ; attempt += 1) {
       try {
-        await fs.writeFile(DB_PATH, jsonStr, 'utf8');
-        return true;
+        await fs.rename(from, to);
+        return;
       } catch (err) {
-        if (attempt === 3) throw err;
-        await new Promise(r => setTimeout(r, 60 * attempt));
+        if (attempt >= attempts || !retryable.has(err.code)) throw err;
+        await new Promise(r => setTimeout(r, 10 * attempt));
       }
     }
-    return true;
   }
 
   async initializeSpreadsheet() {
@@ -131,7 +166,12 @@ class LocalFileService {
       const db = await this.readDb();
       if (!db[sheetName]) db[sheetName] = [];
 
-      const id = data.id || data.memberId || await this.generateUniqueId(sheetName);
+      // Primary key allocation happens INSIDE the write queue so two concurrent
+      // creates can never compute the same "next" id. memberId is only a key
+      // source for the Members sheet; elsewhere it is just a foreign key.
+      const id = data.id
+        || (sheetName === WORKSHEETS.MEMBERS ? data.memberId : null)
+        || await this.generateUniqueId(sheetName);
       const now = new Date().toISOString();
 
       const newRecord = {
@@ -162,7 +202,9 @@ class LocalFileService {
 
       for (let i = 0; i < items.length; i++) {
         const item = items[i];
-        const id = item.id || item.memberId || await this.generateUniqueId(sheetName);
+        const id = item.id
+          || (sheetName === WORKSHEETS.MEMBERS ? item.memberId : null)
+          || await this.generateUniqueId(sheetName);
         const record = {
           ...item,
           id,

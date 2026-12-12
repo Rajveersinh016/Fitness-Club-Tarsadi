@@ -27,6 +27,36 @@
  */
 
 const http = require('http');
+
+// ─────────────────────────────────────────────────────────────
+// SAFETY GATE (SEC-02)
+// This is a live-write integration suite. It must never be pointed at the
+// production Google Sheets database by accident, and it must never carry
+// real credentials in source control.
+// ─────────────────────────────────────────────────────────────
+const HAS_PRODUCTION_CREDENTIALS = Boolean(
+  process.env.GOOGLE_SHEETS_SPREADSHEET_ID &&
+  process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL &&
+  process.env.GOOGLE_PRIVATE_KEY
+) && process.env.GOOGLE_SHEETS_ENABLED !== 'false';
+
+if (HAS_PRODUCTION_CREDENTIALS && process.env.ALLOW_PRODUCTION_TESTS !== '1') {
+  console.error('\n[ABORT] Production Google Sheets credentials detected.');
+  console.error('This integration suite performs real writes. Point it at a staging' 
+    + ' spreadsheet instead, or set ALLOW_PRODUCTION_TESTS=1 only after taking a backup.\n');
+  process.exit(1);
+}
+
+const TEST_ADMIN_USERNAME = process.env.TEST_ADMIN_USERNAME || '';
+const TEST_ADMIN_PASSWORD = process.env.TEST_ADMIN_PASSWORD || '';
+
+if (!TEST_ADMIN_USERNAME || !TEST_ADMIN_PASSWORD) {
+  console.error('\n[ABORT] No test credentials supplied.');
+  console.error('Set TEST_ADMIN_USERNAME and TEST_ADMIN_PASSWORD in your local .env.');
+  console.error('Never commit real administrator credentials to the repository.\n');
+  process.exit(1);
+}
+
 const app = require('../server');
 
 let sessionCookie = null;
@@ -131,24 +161,29 @@ async function runTests() {
     assert(unauth.statusCode === 401, 'Protected /api/members rejects unauthenticated request with 401');
 
     const badLogin = await request({ path: '/api/auth/login', method: 'POST' }, {
-      username: 'admin',
-      password: 'wrong_password_123'
+      username: TEST_ADMIN_USERNAME,
+      password: `${TEST_ADMIN_PASSWORD}-invalid-probe`
     });
     assert(badLogin.statusCode === 401 && badLogin.body.success === false, 'Invalid password rejected with 401');
 
     const goodLogin = await request({ path: '/api/auth/login', method: 'POST' }, {
-      username: 'admin',
-      password: 'Admin@J3Studio2026!'
+      username: TEST_ADMIN_USERNAME,
+      password: TEST_ADMIN_PASSWORD
     });
-    assert(goodLogin.statusCode === 200 && goodLogin.body.success === true, 'Valid admin login succeeds with production password');
+    assert(goodLogin.statusCode === 200 && goodLogin.body.success === true, 'Valid test-credential login succeeds');
     assert(Boolean(sessionCookie), 'Secure HTTP-only session cookie received');
 
     const authMe = await request({ path: '/api/auth/me' });
-    assert(authMe.statusCode === 200 && authMe.body.authenticated === true && authMe.body.user.username === 'admin', 'GET /api/auth/me confirms active session');
+    assert(
+      authMe.statusCode === 200 &&
+      authMe.body.authenticated === true &&
+      authMe.body.user.username === TEST_ADMIN_USERNAME,
+      'GET /api/auth/me confirms active session'
+    );
 
-    // Test password change rejection of weak/demo passwords
+    // Test password change rejection of weak/default passwords
     const weakChange = await request({ path: '/api/auth/change-password', method: 'POST' }, {
-      currentPassword: 'Admin@J3Studio2026!',
+      currentPassword: TEST_ADMIN_PASSWORD,
       newPassword: 'demo123'
     });
     assert(weakChange.statusCode === 400, 'POST /api/auth/change-password rejects insecure default password "demo123"');

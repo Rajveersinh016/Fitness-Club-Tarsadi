@@ -22,12 +22,35 @@
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   }
 
+  /**
+   * Operating date in Asia/Kolkata (UTC+05:30).
+   * Reminder dedupe keys are per calendar day, so a UTC date would create a
+   * second "day" bucket every evening between 18:30 and midnight IST.
+   */
+  function todayIST() {
+    const now = new Date();
+    const ist = new Date(now.getTime() + (5 * 60 + 30) * 60 * 1000);
+    return ist.toISOString().split('T')[0];
+  }
+
+  /**
+   * A member owes money when the balance is positive, or when the stored
+   * status still says Pending / Partial / Overdue.
+   * Partial was previously excluded, so members who had paid part of their fee
+   * silently stopped receiving reminders — audit FT-04.
+   */
+  function isFeeOutstanding(member) {
+    if (!member) return false;
+    if (Number(member.pendingAmount) > 0) return true;
+    return member.feeStatus === 'Pending' || member.feeStatus === 'Partial' || member.feeStatus === 'Overdue';
+  }
+
   const ReminderEngine = {
     /**
      * Generate unique campaign ID
      */
     generateCampaignId(prefix = 'FEE', date = null) {
-      const d = date || new Date().toISOString().split('T')[0];
+      const d = date || todayIST();
       return `CAMP_${prefix}_${d}_${Date.now().toString(36).toUpperCase()}`;
     },
 
@@ -37,9 +60,9 @@
     calculateEligibleFeeReminders(targetMembers = null, targetDate = null) {
       const db = getGymDB();
       const allMembers = targetMembers || (db ? db.members.getAll() : []);
-      const d = targetDate || new Date().toISOString().split('T')[0];
+      const d = targetDate || todayIST();
 
-      const pendingMembers = allMembers.filter(m => m.feeStatus === 'Pending' || m.feeStatus === 'Overdue');
+      const pendingMembers = allMembers.filter(isFeeOutstanding);
       const eligibleList = [];
       const missingEmailList = [];
       const alreadySentList = [];
@@ -97,7 +120,7 @@
 
       const db = getGymDB();
       const client = getEmailClient();
-      const d = targetDate || new Date().toISOString().split('T')[0];
+      const d = targetDate || todayIST();
 
       // Deduplication check
       if (db && db.reminders && db.reminders.isDuplicate(member.id, reminderType, d, 'email')) {
@@ -127,7 +150,7 @@
         name: member.name,
         memberId: member.id,
         membership: member.membership || 'Gym Membership',
-        amount: member.pendingAmount || member.feeAmount || '1,500',
+        amount: Number(member.pendingAmount) > 0 ? member.pendingAmount : (member.feeAmount || '1,500'),
         date: member.feeDueDate || d,
         expiryDate: member.expiryDate || 'N/A',
         joinDate: member.joinDate || 'Today',
@@ -196,7 +219,7 @@
       const client = getEmailClient();
       const db = getGymDB();
       const campaignId = this.generateCampaignId(type);
-      const scheduledDate = new Date().toISOString().split('T')[0];
+      const scheduledDate = todayIST();
 
       if (!Array.isArray(members) || members.length === 0) {
         return {
@@ -253,7 +276,7 @@
           name,
           email,
           membership: m.membership || 'Gym Membership',
-          amount: m.pendingAmount || m.feeAmount || '1,500',
+          amount: Number(m.pendingAmount) > 0 ? Number(m.pendingAmount) : (Number(m.feeAmount) || '1,500'),
           date: m.feeDueDate || scheduledDate,
           expiryDate: m.expiryDate || 'N/A'
         });

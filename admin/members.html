@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
   <title>Members | J3 Fitness Studio Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap">
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/admin.css">
   <link rel="stylesheet" href="../css/responsive.css">
@@ -379,7 +382,7 @@ window.GymDB.ready.then(() => {
   if (sel) {
     const members = getMembers();
     sel.innerHTML = '<option value="">Select member</option>' +
-      members.map(m => `<option value="${m.id}">${m.name} (${m.id})</option>`).join('');
+      members.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)} (${escapeHtml(m.id)})</option>`).join('');
   }
 
   sel?.addEventListener('change', function() {

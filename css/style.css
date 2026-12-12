@@ -4,8 +4,10 @@
    Color Palette: Black (#0E100F), Pure White (#FFFFFF), Canvas Gray (#F4F5F2), Electric Lime (#C8F536)
    ============================================================ */
 
-/* ── Google Fonts (Inter) ── */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+/* ── Google Fonts (Inter) ──
+   Loaded with a <link rel="stylesheet"> in each document head, after two
+   preconnect hints. Do not re-add an @import here: it makes the font request
+   a serial dependency of this stylesheet and delays first paint. */
 
 /* ── Design Tokens ── */
 :root {

@@ -132,6 +132,21 @@ function updatePlanHint(val, hintElId) {
   }
 }
 
+/**
+ * Builds escaped <option> markup for the plan dropdowns.
+ * Plan names are user-editable, so every interpolation is HTML-escaped.
+ */
+function buildPlanOptions(plans) {
+  return '<option value="">Select plan</option>' +
+    plans.map(p => {
+      const months = Number(p.durationMonths) || 1;
+      const dur = months === 1 ? '1 Month' : (months === 12 ? '1 Year' : `${months} Months`);
+      const price = Number(p.price) || Number(p.feeAmount) || 0;
+      const label = `${p.name} (${dur}) — ₹${price.toLocaleString('en-IN')}`;
+      return `<option value="${escapeHtml(p.name)}">${escapeHtml(label)}</option>`;
+    }).join('');
+}
+
 function refreshPlanDropdowns() {
   const plans = getMemberships();
   if (!plans || plans.length === 0) return;
@@ -139,26 +154,14 @@ function refreshPlanDropdowns() {
   const addSel = document.getElementById('add-plan');
   if (addSel) {
     const cur = addSel.value;
-    addSel.innerHTML = '<option value="">Select plan</option>' +
-      plans.map(p => {
-        const m = Number(p.durationMonths) || 1;
-        const dur = m === 1 ? '1 Month' : (m === 12 ? '1 Year' : `${m} Months`);
-        const price = Number(p.price) || Number(p.feeAmount) || 0;
-        return `<option value="${p.name}">${p.name} (${dur}) — ₹${price.toLocaleString('en-IN')}</option>`;
-      }).join('');
+    addSel.innerHTML = buildPlanOptions(plans);
     if (cur) addSel.value = cur;
   }
 
   const editSel = document.getElementById('edit-plan');
   if (editSel) {
     const cur = editSel.value;
-    editSel.innerHTML = '<option value="">Select plan</option>' +
-      plans.map(p => {
-        const m = Number(p.durationMonths) || 1;
-        const dur = m === 1 ? '1 Month' : (m === 12 ? '1 Year' : `${m} Months`);
-        const price = Number(p.price) || Number(p.feeAmount) || 0;
-        return `<option value="${p.name}">${p.name} (${dur}) — ₹${price.toLocaleString('en-IN')}</option>`;
-      }).join('');
+    editSel.innerHTML = buildPlanOptions(plans);
     if (cur) editSel.value = cur;
   }
 
@@ -166,7 +169,7 @@ function refreshPlanDropdowns() {
   if (filterSel) {
     const cur = filterSel.value;
     filterSel.innerHTML = '<option value="all">All Plans</option>' +
-      plans.map(p => `<option value="${p.name}">${p.name}</option>`).join('');
+      plans.map(p => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.name)}</option>`).join('');
     if (cur) filterSel.value = cur;
   }
 }
@@ -304,10 +307,10 @@ function renderPageRows(members) {
         <td>
           <div class="table-actions">
             <a href="member-profile.html?id=${encodeURIComponent(m.id)}" class="action-btn view" title="View Profile" aria-label="View profile of ${escapeHtml(m.name)}">👁</a>
-            <button class="action-btn edit" onclick="openEditMember('${escapeHtml(m.id)}')" title="Edit Member" aria-label="Edit ${escapeHtml(m.name)}">✏️</button>
-            <button class="action-btn pay" onclick="openPaymentFor('${escapeHtml(m.id)}')" title="Record Payment" aria-label="Record payment for ${escapeHtml(m.name)}">💳</button>
-            <button class="action-btn" onclick="openEmailReminder('${escapeHtml(m.id)}')" title="Send Email" aria-label="Send email to ${escapeHtml(m.name)}">✉️</button>
-            <button class="action-btn delete" onclick="deleteMember('${escapeHtml(m.id)}')" title="Delete Member" aria-label="Delete ${escapeHtml(m.name)}">🗑</button>
+            <button class="action-btn edit" onclick="openEditMember(${jsArg(m.id)})" title="Edit Member" aria-label="Edit ${escapeHtml(m.name)}">✏️</button>
+            <button class="action-btn pay" onclick="openPaymentFor(${jsArg(m.id)})" title="Record Payment" aria-label="Record payment for ${escapeHtml(m.name)}">💳</button>
+            <button class="action-btn" onclick="openEmailReminder(${jsArg(m.id)})" title="Send Email" aria-label="Send email to ${escapeHtml(m.name)}">✉️</button>
+            <button class="action-btn delete" onclick="deleteMember(${jsArg(m.id)})" title="Delete Member" aria-label="Delete ${escapeHtml(m.name)}">🗑</button>
           </div>
         </td>
       </tr>
@@ -341,7 +344,7 @@ function refreshPaymentSelect() {
   const currentVal = sel.value;
   const members = getMembers();
   sel.innerHTML = '<option value="">Select member</option>' +
-    members.map(m => `<option value="${m.id}">${m.name} (${m.id})</option>`).join('');
+    members.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)} (${escapeHtml(m.id)})</option>`).join('');
   if (currentVal) sel.value = currentVal;
 }
 

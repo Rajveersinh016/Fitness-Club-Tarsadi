@@ -46,4 +46,13 @@ screenshots/
 
 # Temporary backups & scratch files
 backup_pre_migration/
+backups/
 scratch/
+admin-credentials*.txt
+audit/deployment-verification.json
+
+# Build output & local tooling state
+dist/
+.vercel/
+.qoder/
+coverage/

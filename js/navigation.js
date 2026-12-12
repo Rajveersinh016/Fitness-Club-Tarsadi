@@ -5,7 +5,9 @@
 
 document.addEventListener('DOMContentLoaded', function() {
   const navbar    = document.getElementById('navbar');
-  const hamburger = document.getElementById('hamburger');
+  // index.html ships id="hamburger-btn" while the other five pages use
+  // id="hamburger"; accept both or the drawer is dead on the landing page.
+  const hamburger = document.getElementById('hamburger') || document.getElementById('hamburger-btn');
   const mobileMenu = document.getElementById('mobile-menu');
 
   // Mark active nav link

@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex">
   <title>Fees & Pending | J3 Fitness Studio Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap">
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/admin.css">
   <link rel="stylesheet" href="../css/responsive.css">
@@ -100,6 +103,7 @@
             <input type="search" id="fee-search" placeholder="Search member…" aria-label="Search">
           </div>
           <button class="btn btn-secondary btn-sm" onclick="exportFeesCSV()">📥 Export CSV</button>
+          <button class="btn btn-secondary btn-sm" id="expiry-remind-btn" title="Email every member whose membership expires within the reminder window">⏳ Expiry Reminders</button>
           <button class="btn btn-primary btn-sm" id="bulk-remind-btn">✉️ Bulk Email Reminder</button>
         </div>
       </div>
@@ -224,7 +228,7 @@ window.GymDB.ready.then(() => {
           <td>
             <div class="table-actions">
               <a href="member-profile.html?id=${encodeURIComponent(p.memberId)}" class="action-btn view" title="View Profile" aria-label="View ${escapeHtml(p.memberName)}">👁</a>
-              <button class="action-btn payment" title="Record Payment" onclick="markPaid('${escapeHtml(p.memberId)}')" aria-label="Record payment for ${escapeHtml(p.memberName)}">💳</button>
+              <button class="action-btn payment" title="Record Payment" onclick="markPaid(${jsArg(p.memberId)})" aria-label="Record payment for ${escapeHtml(p.memberName)}">💳</button>
             </div>
           </td>
         </tr>
@@ -261,6 +265,38 @@ window.GymDB.ready.then(() => {
     document.querySelectorAll('.fee-check').forEach(c => c.checked = this.checked);
   });
 
+    // Expiry reminders — the previously unreachable MEMBERSHIP_EXPIRY path (audit FT-02/FT-03).
+    // Eligibility is derived from expiryDate at click time; no scheduler is involved.
+    document.getElementById('expiry-remind-btn')?.addEventListener('click', async function() {
+      const threshold = Number((window.GymDB && GymDB.settings.get().reminderThresholdDays) || 7) || 7;
+      const expiring = getExpiringMembers(threshold).filter(m => m.email && m.status !== 'Expired');
+  
+      if (expiring.length === 0) {
+        showToast(`No memberships expire within ${threshold} day(s).`, 'info', 'Nothing To Send');
+        return;
+      }
+  
+      if (!confirm(`Send a membership expiry reminder to ${expiring.length} member(s) expiring within ${threshold} day(s)?`)) return;
+  
+      const originalText = this.textContent;
+      this.disabled = true;
+      this.textContent = '⏳ Dispatching…';
+  
+      try {
+        const result = await window.ReminderEngine.sendBulkToSelected({
+          members: expiring,
+          type: 'MEMBERSHIP_EXPIRY'
+        });
+        const s = (result && result.summary) || {};
+        showToast(`Expiry reminders: ${s.sent || 0} sent, ${s.failed || 0} failed, ${s.skipped || 0} skipped.`, (s.failed ? 'warning' : 'success'), 'Reminders');
+      } catch (err) {
+        showToast('Error during expiry reminders: ' + err.message, 'danger', 'Error');
+      } finally {
+        this.disabled = false;
+        this.textContent = originalText;
+      }
+    });
+  
   document.getElementById('bulk-remind-btn')?.addEventListener('click', async function() {
     const checked = Array.from(document.querySelectorAll('.fee-check:checked'));
     if (checked.length === 0) {

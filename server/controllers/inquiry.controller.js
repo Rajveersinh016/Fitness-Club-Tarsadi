@@ -40,7 +40,7 @@ const InquiryController = {
       });
     } catch (err) {
       console.error('[Inquiries GetAll Error]:', err);
-      return res.status(500).json({ success: false, error: err.message });
+      return res.status(500).json({ success: false, error: 'An internal server error occurred. Please retry.', code: 'SERVER_ERROR' });
     }
   },
 
@@ -87,7 +87,7 @@ const InquiryController = {
       });
     } catch (err) {
       console.error('[Inquiries Create Error]:', err);
-      return res.status(500).json({ success: false, error: err.message });
+      return res.status(500).json({ success: false, error: 'An internal server error occurred. Please retry.', code: 'SERVER_ERROR' });
     }
   },
 
@@ -115,7 +115,7 @@ const InquiryController = {
       });
     } catch (err) {
       console.error('[Inquiries Update Error]:', err);
-      return res.status(500).json({ success: false, error: err.message });
+      return res.status(500).json({ success: false, error: 'An internal server error occurred. Please retry.', code: 'SERVER_ERROR' });
     }
   },
 
@@ -221,7 +221,7 @@ const InquiryController = {
       });
     } catch (err) {
       console.error('[Inquiry Convert Error]:', err);
-      return res.status(500).json({ success: false, error: err.message });
+      return res.status(500).json({ success: false, error: 'An internal server error occurred. Please retry.', code: 'SERVER_ERROR' });
     }
   },
 
@@ -246,7 +246,7 @@ const InquiryController = {
       });
     } catch (err) {
       console.error('[Inquiries Delete Error]:', err);
-      return res.status(500).json({ success: false, error: err.message });
+      return res.status(500).json({ success: false, error: 'An internal server error occurred. Please retry.', code: 'SERVER_ERROR' });
     }
   }
 };

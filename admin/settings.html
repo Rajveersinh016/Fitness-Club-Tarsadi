@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex">
   <title>Settings | J3 Fitness Studio Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap">
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/admin.css">
   <link rel="stylesheet" href="../css/responsive.css">
@@ -128,7 +131,7 @@
         <div class="settings-section">
           <div class="settings-section-title">Backend Authentication & Security</div>
           <div class="card" style="background:rgba(34,197,94,0.06); border-color:rgba(34,197,94,0.3); padding:var(--space-4); font-size:var(--font-sm); color:var(--text-secondary); margin-bottom:var(--space-5);">
-            🔒 <strong>Production Authentication Active:</strong> Admin passwords are encrypted with bcrypt. Sessions are secured via HTTP-only cookies, server-side session stores, and rate-limiting to prevent brute force.
+            🔒 <strong>Production Authentication Active:</strong> Admin passwords are hashed with bcrypt. Sessions are signed JSON Web Tokens held in HTTP-only cookies (2-hour lifetime, 10-minute rolling refresh), rate-limited against brute force, and revoked on logout.
           </div>
           <div class="form-row">
             <div class="form-group">
@@ -185,7 +188,7 @@
         <div class="settings-section">
           <div class="settings-section-title">Data Management & Backup</div>
           <p style="font-size:var(--font-sm); color:var(--text-secondary); margin-bottom:var(--space-5); line-height:1.6;">
-            All application data is securely persisted in the server database (<code>data/db.json</code>). You can download an atomic JSON backup or restore from a previously exported backup file.
+            All application data is persisted in the configured database — the <strong>Google Sheets</strong> workbook in production, or the local JSON database (<code>data/db.json</code>) during local development. Backups exclude the <code>AdminUsers</code> worksheet so password hashes are never exported. Restores are additive and cannot re-create admin accounts.
           </p>
           <div style="display:flex; gap:var(--space-3); flex-wrap:wrap;">
             <button class="btn btn-primary btn-sm" id="export-json-backup-btn">💾 Download Database Backup (JSON)</button>
@@ -238,19 +241,19 @@
             <div id="test-email-result" style="margin-top:var(--space-3); display:none;"></div>
           </div>
 
-          <!-- Setup Guide Link -->
+          <!-- Setup Guide Note -->
           <p style="font-size:var(--font-xs); color:var(--text-muted); margin-top:var(--space-4);">
-            📖 Follow the <strong>Gmail SMTP Setup Guide</strong> at <code>docs/GMAIL_SMTP_SETUP.md</code> to configure credentials in your <code>.env</code> file.
+            🔑 Credentials are read from the server environment only (<code>.env</code> locally, Vercel Environment Variables in production): a Gmail address plus App Password for SMTP, or a Resend API key. See the <strong>Email</strong> section of the project README for the required variable names.
           </p>
         </div>
 
-        <!-- Biometric System Placeholder (Section 14) -->
+        <!-- Biometric Integration — not implemented -->
         <div class="settings-section">
           <div class="settings-section-title">Biometric Integration</div>
           <div style="display:flex; flex-direction:column; gap:var(--space-3); margin-bottom:var(--space-5);">
             <div style="display:flex; justify-content:space-between; align-items:center; padding:var(--space-3) var(--space-4); background:var(--bg-canvas); border:1px solid var(--border-light); border-radius:var(--radius-card); font-size:var(--font-sm);">
               <span style="font-weight:700; color:var(--text-dark);">Connection Status</span>
-              <span class="badge badge-success">Connected — Production</span>
+              <span class="badge badge-neutral">Not Available</span>
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; padding:var(--space-3) var(--space-4); background:var(--bg-canvas); border:1px solid var(--border-light); border-radius:var(--radius-card); font-size:var(--font-sm);">
               <span style="font-weight:700; color:var(--text-dark);">System</span>
@@ -258,14 +261,17 @@
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; padding:var(--space-3) var(--space-4); background:var(--bg-canvas); border:1px solid var(--border-light); border-radius:var(--radius-card); font-size:var(--font-sm);">
               <span style="font-weight:700; color:var(--text-dark);">Database</span>
-              <span class="badge badge-success">Connected (Server DB)</span>
+              <span class="badge badge-neutral">Google Sheets</span>
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; padding:var(--space-3) var(--space-4); background:var(--bg-canvas); border:1px solid var(--border-light); border-radius:var(--radius-card); font-size:var(--font-sm);">
               <span style="font-weight:700; color:var(--text-dark);">Last Sync</span>
-              <span style="color:var(--text-muted); font-size:var(--font-xs);">Not Available</span>
+              <span style="color:var(--text-muted); font-size:var(--font-xs);">Not Applicable</span>
             </div>
           </div>
-          <button class="btn btn-primary btn-sm" onclick="showBiometricModal()">Configure Integration</button>
+          <p style="font-size:var(--font-xs); color:var(--text-muted); margin-bottom:var(--space-4);">
+            No biometric device is connected to this installation. Attendance and biometric capture are outside the scope of this system; member entry is recorded manually by the front desk.
+          </p>
+          <button class="btn btn-secondary btn-sm" disabled title="No biometric integration is available">Not Available</button>
         </div>
 
       </div>
@@ -284,9 +290,9 @@
         <div class="chart-card" style="padding:var(--space-5); margin-top:var(--space-5);">
           <div style="font-weight:700; margin-bottom:var(--space-4); color:var(--text-primary);">System Information</div>
           <div style="font-size:var(--font-xs); color:var(--text-secondary); line-height:1.7;">
-            <strong>Database:</strong> Google Sheets API v4<br>
-            <strong>Status:</strong> Active & Synced<br>
-            <strong>Version:</strong> Production 2.0<br>
+            <strong>Database:</strong> Google Sheets API v4 (local JSON in development)<br>
+            <strong>Status:</strong> Reported live by <code>/api/health</code><br>
+            <strong>Version:</strong> 2.1.0<br>
             <strong>Deployment:</strong> Vercel Ready
           </div>
         </div>
@@ -304,21 +310,27 @@
 <script src="../js/email-client.js"></script>
 <script>
 window.GymDB.ready.then(() => {
-  document.getElementById('save-gym-info-btn')?.addEventListener('click', function() {
+  document.getElementById('save-gym-info-btn')?.addEventListener('click', async function() {
     const gymName = document.getElementById('set-gym-name')?.value || 'J3 Fitness Studio';
     const gymAddr = document.getElementById('set-gym-address')?.value || '';
-    if (window.GymDB) {
-      window.GymDB.settings.update({ gymInfo: { name: gymName, address: gymAddr } });
+    if (!window.GymDB) return;
+    try {
+      await window.GymDB.settings.update({ gymInfo: { name: gymName, address: gymAddr } });
+      showToast('Gym information saved to server database.', 'success', 'Saved');
+    } catch (err) {
+      showToast('Gym information was not saved: ' + err.message, 'danger', 'Save Failed');
     }
-    showToast('Gym information saved to server database.', 'success', 'Saved');
   });
 
-  document.getElementById('save-thresholds-btn')?.addEventListener('click', function() {
+  document.getElementById('save-thresholds-btn')?.addEventListener('click', async function() {
     const remDays = document.getElementById('set-reminder-days')?.value || '7';
-    if (window.GymDB) {
-      window.GymDB.settings.update({ reminderThresholdDays: Number(remDays) });
+    if (!window.GymDB) return;
+    try {
+      await window.GymDB.settings.update({ reminderThresholdDays: Number(remDays) });
+      showToast('Thresholds saved to server database.', 'success', 'Saved');
+    } catch (err) {
+      showToast('Thresholds were not saved: ' + err.message, 'danger', 'Save Failed');
     }
-    showToast('Thresholds saved to server database.', 'success', 'Saved');
   });
 
   document.getElementById('export-json-backup-btn')?.addEventListener('click', function() {

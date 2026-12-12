@@ -18,11 +18,22 @@ const fs = require('fs');
 const WriteQueue = require('../../utils/write-queue');
 const { WORKSHEETS, SHEET_HEADERS, ID_PREFIXES } = require('../../config/constants');
 
+/**
+ * Serialises a value for a Google Sheets cell.
+ *
+ * Two independent protections are applied to STRING values only (numbers are
+ * written natively so arithmetic and currency formats keep working):
+ *   1. Formula injection — a leading =, +, -, @, TAB or CR is escaped with a
+ *      leading apostrophe so the cell is stored as literal text.
+ *   2. Date literals — YYYY-MM-DD strings are prefixed so Sheets does not
+ *      silently convert them into numeric date serials.
+ */
 function formatCellForSheet(val) {
   if (val === undefined || val === null) return '';
   if (typeof val === 'object') return JSON.stringify(val);
+  if (typeof val === 'number' || typeof val === 'boolean') return val;
   const str = String(val);
-  if (str.startsWith('+') || str.startsWith('=')) {
+  if (/^[=+\-@\t\r]/.test(str)) {
     return `'${str}`;
   }
   // Store YYYY-MM-DD dates as text literal so Google Sheets does not reformat to numeric serial
@@ -30,6 +41,18 @@ function formatCellForSheet(val) {
     return `'${str}`;
   }
   return str;
+}
+
+/** Column letter for a 1-based column count (1 → A, 26 → Z, 27 → AA). */
+function columnLetter(count) {
+  let n = Math.max(1, Number(count) || 1);
+  let out = '';
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    out = String.fromCharCode(65 + rem) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out;
 }
 
 class GoogleSheetsService {
@@ -206,6 +229,21 @@ class GoogleSheetsService {
           requestBody: { values: [headers] }
         }));
         console.log(`[GoogleSheets Init] Added header row to ${sheetName}`);
+      } else {
+        // Additive, idempotent schema evolution: append only the headers that are
+        // genuinely missing, at the end, so existing columns never move.
+        const present = existingHeaders.map(h => String(h || '').trim());
+        const missing = headers.filter(h => !present.includes(h));
+        if (missing.length > 0) {
+          const startCol = columnLetter(present.length + 1);
+          await this.withRetry(() => sheets.spreadsheets.values.update({
+            spreadsheetId: this.spreadsheetId,
+            range: `${sheetName}!${startCol}1`,
+            valueInputOption: 'RAW',
+            requestBody: { values: [missing] }
+          }));
+          console.log(`[GoogleSheets Init] Appended column(s) ${missing.join(', ')} to ${sheetName}`);
+        }
       }
     }
 
@@ -216,9 +254,10 @@ class GoogleSheetsService {
   /**
    * Fetch all records from a worksheet
    */
-  async getAll(sheetName) {
+  async getAll(sheetName, options = {}) {
     const now = Date.now();
-    if (this._cache[sheetName] && this._cacheExpiry[sheetName] > now) {
+    const fresh = Boolean(options && options.fresh);
+    if (!fresh && this._cache[sheetName] && this._cacheExpiry[sheetName] > now) {
       return JSON.parse(JSON.stringify(this._cache[sheetName]));
     }
 
@@ -228,7 +267,7 @@ class GoogleSheetsService {
 
     const res = await this.withRetry(() => sheets.spreadsheets.values.get({
       spreadsheetId: this.spreadsheetId,
-      range: `${sheetName}!A2:Z10000`
+      range: `${sheetName}!A2:Z`
     }));
 
     const rows = res.data.values || [];
@@ -281,7 +320,7 @@ class GoogleSheetsService {
     }
 
     const sheets = await this.getClient();
-    const ranges = uncached.map(name => `${name}!A2:Z10000`);
+    const ranges = uncached.map(name => `${name}!A2:Z`);
 
     const res = await this.withRetry(() => sheets.spreadsheets.values.batchGet({
       spreadsheetId: this.spreadsheetId,
@@ -333,17 +372,19 @@ class GoogleSheetsService {
   /**
    * Fetch single record by ID
    */
-  async getById(sheetName, id) {
+  async getById(sheetName, id, options = {}) {
     if (!id) return null;
-    const all = await this.getAll(sheetName);
+    const all = await this.getAll(sheetName, options);
     return all.find(item => item.id === id || item.memberId === id || item.key === id) || null;
   }
 
   /**
    * Filter records by field value
+   * Pass { fresh: true } on money paths so a cached snapshot cannot hide a
+   * receipt that another instance has just appended.
    */
-  async findByField(sheetName, field, value) {
-    const all = await this.getAll(sheetName);
+  async findByField(sheetName, field, value, options = {}) {
+    const all = await this.getAll(sheetName, options);
     return all.filter(item => String(item[field]).toLowerCase() === String(value).toLowerCase());
   }
 
@@ -374,12 +415,17 @@ class GoogleSheetsService {
    * Create a single record
    */
   async create(sheetName, data) {
-    return this.writeQueue.enqueue(async () => {
+    const record = await this.writeQueue.enqueue(async () => {
       const sheets = await this.getClient();
       const headers = SHEET_HEADERS[sheetName];
       if (!headers) throw new Error(`Unknown worksheet: ${sheetName}`);
 
-      const id = data.id || data.memberId || await this.generateUniqueId(sheetName);
+      // Primary key allocation happens INSIDE the write queue so two requests on
+      // this instance can never compute the same "next" id. memberId is only a
+      // key source for the Members sheet; elsewhere it is just a foreign key.
+      const id = data.id
+        || (sheetName === WORKSHEETS.MEMBERS ? data.memberId : null)
+        || await this.generateUniqueId(sheetName);
       const now = new Date().toISOString();
 
       const newRecord = {
@@ -407,6 +453,53 @@ class GoogleSheetsService {
       this.clearCache(sheetName);
       return newRecord;
     });
+
+    // Collision repair runs OUTSIDE the write queue (the queue is not re-entrant).
+    await this.repairIdCollision(sheetName, record);
+    return record;
+  }
+
+  /**
+   * Detects a duplicate primary key produced when two cold instances computed
+   * the same "next" id before either append landed. Google Sheets offers no
+   * lock, so the loser is re-keyed instead of silently corrupting the table.
+   * Best effort: never throws into the caller, always logs for manual review.
+   */
+  async repairIdCollision(sheetName, record) {
+    try {
+      const headers = SHEET_HEADERS[sheetName];
+      const id = record && (record.id || record.memberId);
+      if (!headers || !id) return;
+
+      const rows = await this.getAll(sheetName, { fresh: true });
+      const sameId = rows.filter(r => r.id === id || r.memberId === id);
+      if (sameId.length < 2) return;
+
+      // Appends land at the end of the sheet, so the last matching row is ours.
+      const mine = sameId[sameId.length - 1];
+      const repairedId = await this.generateUniqueId(sheetName);
+      const merged = { ...mine, id: repairedId, updatedAt: new Date().toISOString() };
+      if (sheetName === WORKSHEETS.MEMBERS) merged.memberId = repairedId;
+      delete merged._rowNumber;
+
+      await this.writeQueue.enqueue(async () => {
+        const sheets = await this.getClient();
+        const endCol = columnLetter(headers.length);
+        await this.withRetry(() => sheets.spreadsheets.values.update({
+          spreadsheetId: this.spreadsheetId,
+          range: `${sheetName}!A${mine._rowNumber}:${endCol}${mine._rowNumber}`,
+          valueInputOption: 'USER_ENTERED',
+          requestBody: { values: [headers.map(key => formatCellForSheet(merged[key]))] }
+        }));
+        this.clearCache(sheetName);
+      });
+
+      console.error(`[GoogleSheets] DUPLICATE ID ${id} in ${sheetName}: row ${mine._rowNumber} re-keyed to ${repairedId}. Two records were created concurrently — verify them manually.`);
+      record.id = repairedId;
+      if (sheetName === WORKSHEETS.MEMBERS) record.memberId = repairedId;
+    } catch (err) {
+      console.warn(`[GoogleSheets] ID collision repair failed for ${sheetName}: ${err.message}`);
+    }
   }
 
   /**
@@ -424,7 +517,9 @@ class GoogleSheetsService {
 
       for (let i = 0; i < items.length; i++) {
         const item = items[i];
-        const id = item.id || item.memberId || await this.generateUniqueId(sheetName);
+        const id = item.id
+          || (sheetName === WORKSHEETS.MEMBERS ? item.memberId : null)
+          || await this.generateUniqueId(sheetName);
         const record = {
           ...item,
           id,
@@ -457,13 +552,14 @@ class GoogleSheetsService {
     return this.writeQueue.enqueue(async () => {
       const sheets = await this.getClient();
       const headers = SHEET_HEADERS[sheetName];
-      const all = await this.getAll(sheetName);
+      // Fresh read: a cached row map can be stale when another instance appended
+      // rows, and a stale row number would overwrite the wrong record.
+      const all = await this.getAll(sheetName, { fresh: true });
 
       const existingIndex = all.findIndex(item => item.id === id || item.memberId === id || item.key === id);
       if (existingIndex === -1) {
         throw new Error(`Record with ID "${id}" not found in ${sheetName}.`);
       }
-
       const existing = all[existingIndex];
       const rowNumber = existing._rowNumber;
       const now = new Date().toISOString();
@@ -478,7 +574,7 @@ class GoogleSheetsService {
 
       const rowValues = headers.map(key => formatCellForSheet(updatedRecord[key]));
 
-      const endCol = String.fromCharCode(64 + headers.length);
+      const endCol = columnLetter(headers.length);
       await this.withRetry(() => sheets.spreadsheets.values.update({
         spreadsheetId: this.spreadsheetId,
         range: `${sheetName}!A${rowNumber}:${endCol}${rowNumber}`,
@@ -498,13 +594,13 @@ class GoogleSheetsService {
     return this.writeQueue.enqueue(async () => {
       const sheets = await this.getClient();
       const headers = SHEET_HEADERS[sheetName];
-      const all = await this.getAll(sheetName);
+      const all = await this.getAll(sheetName, { fresh: true });
 
       const existingIndex = all.findIndex(item => item.id === id || item.memberId === id || item.key === id);
       if (existingIndex === -1) return false;
 
       const rowNumber = all[existingIndex]._rowNumber;
-      const endCol = String.fromCharCode(64 + headers.length);
+      const endCol = columnLetter(headers.length);
 
       // Overwrite row with blanks to safely clear without breaking surrounding indices
       const blankRow = headers.map(() => '');

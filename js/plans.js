@@ -153,10 +153,10 @@ function renderPlanCards() {
         </div>
 
         <div class="plan-actions-footer">
-          <button class="plan-btn-edit" onclick="openEditPlan('${escapeHtml(plan.id)}')">
+          <button class="plan-btn-edit" onclick="openEditPlan(${jsArg(plan.id)})">
             ✏️ Edit Price & Plan
           </button>
-          <button class="plan-btn-delete" onclick="deletePlan('${escapeHtml(plan.id)}')" title="Delete Plan" aria-label="Delete ${escapeHtml(plan.name)}">
+          <button class="plan-btn-delete" onclick="deletePlan(${jsArg(plan.id)})" title="Delete Plan" aria-label="Delete ${escapeHtml(plan.name)}">
             🗑
           </button>
         </div>
@@ -222,8 +222,8 @@ function renderPlansTable() {
         </td>
         <td>
           <div class="table-actions">
-            <button class="action-btn edit" onclick="openEditPlan('${escapeHtml(plan.id)}')" title="Edit Plan">✏️</button>
-            <button class="action-btn delete" onclick="deletePlan('${escapeHtml(plan.id)}')" title="Delete Plan">🗑</button>
+            <button class="action-btn edit" onclick="openEditPlan(${jsArg(plan.id)})" title="Edit Plan">✏️</button>
+            <button class="action-btn delete" onclick="deletePlan(${jsArg(plan.id)})" title="Delete Plan">🗑</button>
           </div>
         </td>
       </tr>

@@ -17,6 +17,21 @@ function escapeHtml(str) {
 }
 if (typeof window !== 'undefined') window.escapeHtml = escapeHtml;
 
+/**
+ * Encode a value for use inside an inline event-handler attribute.
+ * HTML escaping alone is NOT sufficient in a JavaScript string context: an
+ * entity such as &#39; is decoded back to a quote by the HTML parser before the
+ * handler is compiled, which is exactly how inline handlers become an
+ * injection sink. jsArg() emits a JSON string literal (double quotes, escaped
+ * backslashes) and then HTML-escapes it, so the attribute cannot terminate and
+ * the handler always receives a valid string literal.
+ */
+function jsArg(value) {
+  const text = (value === null || value === undefined) ? '' : String(value);
+  return escapeHtml(JSON.stringify(text));
+}
+if (typeof window !== 'undefined') window.jsArg = jsArg;
+
 /* ============================================================
    TOAST NOTIFICATION SYSTEM
    ============================================================ */
@@ -44,6 +59,8 @@ if (typeof window !== 'undefined') window.escapeHtml = escapeHtml;
     const c = getContainer();
     const toast = document.createElement('div');
     toast.className = `toast toast-${type}`;
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
 
     const defaultTitles = { success: 'Success', warning: 'Warning', danger: 'Error', info: 'Info' };
     const toastTitle = title || defaultTitles[type] || 'Notification';
@@ -51,11 +68,16 @@ if (typeof window !== 'undefined') window.escapeHtml = escapeHtml;
     toast.innerHTML = `
       <div class="toast-icon">${ICONS[type] || 'i'}</div>
       <div class="toast-body">
-        <div class="toast-title">${toastTitle}</div>
-        <div class="toast-message">${message}</div>
+        <div class="toast-title"></div>
+        <div class="toast-message"></div>
       </div>
       <button class="toast-close" aria-label="Close">✕</button>
     `;
+
+    // SECURITY: toast text frequently embeds member names and raw error strings.
+    // It is assigned as textContent so it can never be parsed as markup.
+    toast.querySelector('.toast-title').textContent = String(toastTitle);
+    toast.querySelector('.toast-message').textContent = String(message);
 
     const closeBtn = toast.querySelector('.toast-close');
     closeBtn.addEventListener('click', () => removeToast(toast));

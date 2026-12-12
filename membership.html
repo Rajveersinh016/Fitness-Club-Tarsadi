@@ -5,6 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Membership options at J3 Fitness Studio, Tarsadi. Monthly, quarterly, half-yearly and annual plans.">
   <title>Membership | J3 Fitness Studio — Tarsadi</title>
+  <link rel="canonical" href="https://fitness-club-tarsadi.vercel.app/membership.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="J3 Fitness Studio">
+  <meta property="og:title" content="Membership | J3 Fitness Studio — Tarsadi">
+  <meta property="og:description" content="Membership options at J3 Fitness Studio, Tarsadi. Monthly, quarterly, half-yearly and annual plans.">
+  <meta property="og:url" content="https://fitness-club-tarsadi.vercel.app/membership.html">
+  <meta property="og:image" content="https://fitness-club-tarsadi.vercel.app/assets/images/generated/hero_gym_studio.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0E100F">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/responsive.css">
 </head>
@@ -124,23 +136,11 @@ const FAQS = [
 ];
 
 document.addEventListener('DOMContentLoaded', function() {
-  // Membership plans
-  const grid = document.getElementById('full-membership-grid');
-  if (grid) {
-    grid.innerHTML = GYM_CONFIG.membershipPlans.map(plan => `
-      <div class="plan-card ${plan.featured ? 'featured' : ''} fade-up">
-        ${plan.featured ? '<div class="plan-badge">Popular</div>' : ''}
-        <div class="plan-name">${plan.name}</div>
-        <div class="plan-duration">${plan.duration}</div>
-        <div class="plan-price" style="font-size:var(--font-2xl);">${plan.price}</div>
-        <div class="plan-price-note">${plan.priceNote}</div>
-        <ul class="plan-features">
-          ${plan.features.map(f => `<li class="plan-feature"><div class="plan-feature-icon" aria-hidden="true">✓</div><span>${f}</span></li>`).join('')}
-        </ul>
-        <a href="contact.html" class="btn btn-${plan.featured ? 'primary' : 'secondary'} w-full" id="plan-${plan.id}-btn">Enquire Now</a>
-      </div>
-    `).join('');
-  }
+  // Render the bundled list immediately, then upgrade to the authoritative plans
+  // from the backend (/api/memberships). Prices live in the database, so editing a
+  // plan in the admin panel updates this page without a redeploy — audit FT-01.
+  renderMembershipGrid(GYM_CONFIG.membershipPlans);
+  loadAuthoritativePlans();
 
   // FAQ accordion
   const faqList = document.getElementById('faq-list');
@@ -148,24 +148,120 @@ document.addEventListener('DOMContentLoaded', function() {
     faqList.innerHTML = FAQS.map((f, i) => `
       <div class="faq-item">
         <button class="faq-question" aria-expanded="false" aria-controls="faq-ans-${i}" id="faq-q-${i}" onclick="toggleFaq(this, 'faq-ans-${i}')">
-          ${f.q}
+          ${escapeHtml(f.q)}
           <span class="faq-arrow" aria-hidden="true">▾</span>
         </button>
         <div class="faq-answer" id="faq-ans-${i}" role="region" aria-labelledby="faq-q-${i}" hidden>
-          ${f.a}
+          ${escapeHtml(f.a)}
         </div>
       </div>
     `).join('');
   }
 
-  // Re-observe new fade-up elements
-  document.querySelectorAll('.fade-up').forEach(el => {
-    const obs = new IntersectionObserver(entries => {
-      entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
-    }, { threshold: 0.1 });
-    obs.observe(el);
-  });
+  observeFadeUps();
 });
+
+/** Parses 1500, '1500' or '₹1,500' into a number. */
+function parsePlanPrice(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  const digits = String(value === undefined || value === null ? '' : value).replace(/[^\d.]/g, '');
+  const num = Number(digits);
+  return Number.isFinite(num) ? num : 0;
+}
+
+/** Parses 3, '3 Months', 'Quarterly Plan' or '1 Year' into a month count. */
+function parsePlanMonths(plan) {
+  const explicit = Number(plan.durationMonths);
+  if (Number.isFinite(explicit) && explicit > 0) return explicit;
+  const text = String(plan.duration || plan.name || '');
+  if (/annual|year/i.test(text)) return 12;
+  if (/half/i.test(text)) return 6;
+  if (/quarter/i.test(text)) return 3;
+  if (/month/i.test(text) && !/\d/.test(text)) return 1;
+  const num = Number((text.match(/\d+/) || [])[0]);
+  return Number.isFinite(num) && num > 0 ? num : 1;
+}
+
+function planDurationLabel(months) {
+  if (months === 1) return '1 Month';
+  if (months === 12) return '12 Months / 1 Year';
+  return `${months} Months`;
+}
+
+function planPriceNote(months) {
+  if (months === 1) return 'Flexible monthly renewal';
+  if (months === 3) return 'Most popular option';
+  if (months === 6) return 'Semi-annual commitment';
+  if (months === 12) return 'Best overall value';
+  return 'Speak to the front desk for details';
+}
+
+function normalisePlan(plan) {
+  const months = parsePlanMonths(plan);
+  let features = plan.features;
+  if (typeof features === 'string') features = features.split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+  if (!Array.isArray(features) || features.length === 0) {
+    features = ['Full Gym Access', 'Strength & Cardio Equipment', 'Locker Room Access'];
+  }
+  return {
+    id: plan.id || plan.name || 'plan',
+    name: plan.name || 'Membership Plan',
+    months: months,
+    price: parsePlanPrice(plan.price !== undefined ? plan.price : plan.feeAmount),
+    features: features
+  };
+}
+
+function renderMembershipGrid(rawPlans) {
+  const grid = document.getElementById('full-membership-grid');
+  if (!grid || !Array.isArray(rawPlans) || rawPlans.length === 0) return;
+
+  const plans = rawPlans.map(normalisePlan).sort((a, b) => a.months - b.months);
+  const featuredMonths = plans.some(p => p.months === 3) ? 3 : plans[Math.min(1, plans.length - 1)].months;
+
+  grid.innerHTML = plans.map(plan => {
+    const featured = plans.length > 1 && plan.months === featuredMonths;
+    const priceText = plan.price > 0 ? '₹' + plan.price.toLocaleString('en-IN') : 'Contact for pricing';
+    return `
+      <div class="plan-card ${featured ? 'featured' : ''} fade-up">
+        ${featured ? '<div class="plan-badge">Popular</div>' : ''}
+        <div class="plan-name">${escapeHtml(plan.name)}</div>
+        <div class="plan-duration">${escapeHtml(planDurationLabel(plan.months))}</div>
+        <div class="plan-price" style="font-size:var(--font-2xl);">${escapeHtml(priceText)}</div>
+        <div class="plan-price-note">${escapeHtml(planPriceNote(plan.months))}</div>
+        <ul class="plan-features">
+          ${plan.features.map(f => `<li class="plan-feature"><div class="plan-feature-icon" aria-hidden="true">✓</div><span>${escapeHtml(f)}</span></li>`).join('')}
+        </ul>
+        <a href="contact.html" class="btn btn-${featured ? 'primary' : 'secondary'} w-full" id="plan-${escapeHtml(String(plan.id).toLowerCase().replace(/[^a-z0-9-]+/g, '-'))}-btn">Enquire Now</a>
+      </div>
+    `;
+  }).join('');
+
+  observeFadeUps();
+}
+
+async function loadAuthoritativePlans() {
+  try {
+    const res = await fetch('/api/memberships', {
+      headers: { 'Accept': 'application/json' },
+      cache: 'no-store'
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const rows = (data && data.memberships) || [];
+    if (rows.length > 0) renderMembershipGrid(rows);
+  } catch (err) {
+    // The bundled list stays on screen; nothing is invented and the page still works offline.
+    console.warn('[Membership] Live plan lookup unavailable, using bundled prices:', err.message);
+  }
+}
+
+function observeFadeUps() {
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+  }, { threshold: 0.1 });
+  document.querySelectorAll('.fade-up').forEach(el => observer.observe(el));
+}
 
 function toggleFaq(btn, answerId) {
   const answer = document.getElementById(answerId);
