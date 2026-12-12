@@ -68,7 +68,7 @@ Business flows implemented end-to-end: lead capture → inquiry pipeline → mem
 | WhatsApp | Removed |
 | Build tooling | `npm run build` publishes an explicit allow-list to `dist/`; `npm run verify:dist` re-checks the output; no CSS/JS transformation. `npm start` runs Express unbuilt for local work |
 | Tests | `npm test` — 54 assertions, isolated temp database, stubbed providers. `node scripts/run-browser-tests.js` — 143 browser checks (17 pages × 7 viewports + 24 workflows) against a synthetic database |
-| CI | `.github/workflows/ci.yml` — install, syntax check, tests, build, dist allow-list verification, tracked-credential gate (`npm run verify:tracked`). No deployment, no production credentials. **Prepared and locally proven; it has never executed on GitHub because nothing has been pushed** |
+| CI | `.github/workflows/ci.yml` — install, syntax check, tests, build, dist allow-list verification, tracked-credential gate (`npm run verify:tracked`). No deployment, no production credentials. Runs on GitHub: run #6 on `a8d46b4` completed all 9 steps successfully in 22s, and the workflow `state` is `active`. It installs only the root manifest, because `server/package.json` declares no dependencies |
 | Docs | This file is the authoritative handbook. Superseded reports are archived under `audit/archive/` |
 
 Verification endpoints after any deployment:
@@ -795,7 +795,7 @@ Known gaps: `js/*` modules have no unit tests (they are covered indirectly by th
 
 Re-verified against the source after the remediation pass. The per-finding table with status, evidence and residual risk is `audit/IMPLEMENTATION_TRACKER.md`; this section is the operator summary.
 
-**Current rollup (tracker §11.2): 81 tracked findings — 62 fixed and verified, 4 already resolved, 5 owner decisions (`SEC-05`, `SEC-14`, `FIN-08`, `FIN-07`, `DEP-06`) and 10 documented residuals (listed at the end of this section).** The two rows that were *awaiting production verification* (`SEC-02` password rotation, `DB-01` schema apply) were closed on 2026-12-12 with owner approval: the administrator password was rotated and the three missing headers (`Members.advanceCredit`, `AdminUsers.sessionVersion`, `AdminUsers.lockedUntil`) were appended to the live spreadsheet after a full backup and a zero-difference data comparison.
+**Current rollup (tracker §11.4): 83 tracked findings — 64 fixed and verified, 4 already resolved, 5 owner decisions (`SEC-05`, `SEC-14`, `FIN-08`, `FIN-07`, `DEP-06`) and 10 documented residuals (listed at the end of this section).** The two rows that were *awaiting production verification* (`SEC-02` password rotation, `DB-01` schema apply) were closed on 2026-12-12 with owner approval: the administrator password was rotated and the three missing headers (`Members.advanceCredit`, `AdminUsers.sessionVersion`, `AdminUsers.lockedUntil`) were appended to the live spreadsheet after a full backup and a zero-difference data comparison. The two findings added afterwards, `DEP-07` (unknown URLs answered HTTP 200) and `SEC-20` (`api/index.js` was downloadable), were found by verifying the live alias and are both fixed and re-verified against production.
 
 ### 19.1 Closed by the remediation pass
 

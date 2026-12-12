@@ -323,3 +323,56 @@ The owner explicitly authorised the remaining production steps: apply the schema
 ### 11.3 Owner actions still outstanding
 
 `SEC-05` / `SEC-14` (the `SESSION_SECRET` already exists in Vercel from a previous session; confirm it is ≥32 random characters and not a copy of any other secret), the three business decisions (`FIN-08` GST, `FIN-07` voiding, `DEP-06` preview database), and moving the rotated password out of `admin-credentials.txt` into a password manager before deleting that file.
+
+---
+
+## 11.4 Fourth pass: live deployment verification (2026-12-12)
+
+Everything below was found by pointing `node scripts/verify-deployment.js` at the production alias, not by reading source. Two of the findings only became visible there.
+
+### 11.4.1 `DEP-07` — every unknown URL answered HTTP 200
+
+First run against `81d2147`: **45 passed, 5 failed**. All five were the same shape — `/audit/IMPLEMENTATION_TRACKER.md`, `/.env`, `/server/server.js`, `/package.json` and `/scripts/build-static.js` all returned `200`.
+
+None of them was a leak: each response was the identical 31,833-byte `index.html`, and every probe carried the same `age` header, so one cached copy of the home page was being served for all of them. Vercel answered unmatched paths with the home page while keeping status 200 — a soft 404. That is wrong for crawlers and for any scanner that reads status codes, and it erases the distinction between "no such page" and "page served".
+
+Publishing a `404.html` (`c8e3151`) did not change the behaviour: for a project that sets a manual `outputDirectory`, Vercel still answered with `index.html`. The fix that worked is a catch-all rewrite into the serverless function plus an Express handler that serves the branded page with a real 404 status. Unknown paths now cost one function invocation, which is the accepted trade-off.
+
+### 11.4.2 `SEC-20` — `api/index.js` was downloadable
+
+While probing which paths reach the function, `/api/index.js` returned **200 with its own 475-byte source**. Inside the function bundle `express.static` is mounted on the app root, so any source file the security guard did not block was publishable. The guard blocked dotfiles, `/server`, `/data`, `/scripts`, `/scratch` and specific extensions, but not `tests/`, `audit/`, `docs/`, `backups/`, and not generic `.js`.
+
+Fixed by extending the guard and locking it with two assertions (`54` total): seven source paths must answer 404 while `/js/db.js` must stay 200, and an unknown path must answer 404 with the branded page.
+
+### 11.4.3 Deployment failures along the way
+
+| Attempt | Result | Cause |
+| :--- | :--- | :--- |
+| `rj54pn2pz` | Error | `functions["api/index.js"].includeFiles` must be a string; an array was supplied. The production alias stayed on the previous Ready deployment for the whole failed build. |
+| `1a26d54` | Ready | Brace expansion `"{admin/**,404.html}"` covers both paths in a single string. |
+
+After `1a26d54`: **52 production checks passed, 0 failed**, and the browser walk **72 passed, 0 failed** over 21 pages, writing 21 screenshots to `screenshots/verify-deployed/`.
+
+### 11.4.4 CI had never executed
+
+All four pushes produced a run with **zero jobs**, a duration of 0s, and the workflow listed under its file path instead of its name — GitHub had rejected the file at registration. There were two independent causes:
+
+1. `jobs.<id>.env` used the `runner` context, which is not available at that level, so the file failed validation. The block was redundant anyway: `tests/api.test.js` pins every one of those variables before it loads the server.
+2. The "Install backend dependencies" step ran `npm ci --prefix server`, but `server/package.json` declares no dependencies and `server/package-lock.json` was deleted in the release commit, so that step could never succeed. Root resolution was then proven sufficient by moving `server/node_modules` aside: `54/54` assertions still passed and the build stayed identical at 28 files / 3 157.8 KB.
+
+A temporary probe workflow ran green, which proved the rejection was content-level rather than repository-level; it has been deleted. Run **#6** on `a8d46b4` completed all **9 steps successfully in 22s**.
+
+### 11.4.5 Rollup after this pass
+
+| Status | Third pass | Now |
+| :--- | ---: | ---: |
+| Fixed and Verified | 62 | **64** |
+| Already Resolved | 4 | 4 |
+| Requires Owner Decision | 5 | 5 |
+| Deferred with Justification | 10 | 10 |
+| **Total tracked** | **81** | **83** |
+
+Two new findings, both fixed and re-verified against production: `DEP-07` and `SEC-20`.
+
+Also fixed in this pass without a new ID: the admin Members table overflowed its wrapper by a measured 42px at 1440px and clipped the row action buttons. Horizontal cell padding was reduced from 16px to 12px and the last column is sticky above 1025px.
+
