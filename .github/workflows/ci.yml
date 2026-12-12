@@ -32,19 +32,21 @@ jobs:
     # suite is already isolated from production data and from this machine.
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Use Node.js 20
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '20'
           cache: npm
+          cache-dependency-path: package-lock.json
 
-      - name: Install root dependencies (reproducible)
+      # One manifest on purpose: server/package.json declares no dependencies and
+      # server/package-lock.json was removed in the release commit. Everything the
+      # backend needs comes from the root manifest, which Node resolves for
+      # server/server.js by walking up to node_modules/ at the repository root.
+      - name: Install dependencies (reproducible)
         run: npm ci --no-audit --fund=false
-
-      - name: Install backend dependencies (reproducible)
-        run: npm ci --prefix server --no-audit --fund=false
 
       - name: Syntax check every JavaScript file
         run: |
