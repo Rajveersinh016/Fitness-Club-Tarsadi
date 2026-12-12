@@ -7,6 +7,7 @@
 
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
 // Load environment variables from project root .env, fallback to server/.env
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
@@ -415,6 +416,20 @@ app.use(express.static(path.resolve(__dirname, '..'), {
 // Fallback 404 handler for unmatched API routes
 app.use('/api', (req, res) => {
   res.status(404).json({ error: `API endpoint "${req.method} ${req.originalUrl}" not found.` });
+});
+
+// Friendly 404 for any other unmatched path. Vercel answers these with
+// dist/404.html; serving the same page locally keeps development identical
+// to production instead of returning Express' default error page.
+app.use((req, res) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return res.status(404).json({ success: false, error: 'Not found.', code: 'NOT_FOUND' });
+  }
+  const notFoundPage = path.resolve(__dirname, '..', '404.html');
+  if (!fs.existsSync(notFoundPage)) return res.status(404).type('text/plain').send('Not found.');
+  return res.status(404).sendFile(notFoundPage, (err) => {
+    if (err && !res.headersSent) res.status(404).type('text/plain').send('Not found.');
+  });
 });
 
 // Global Error Handler - Masks error details to prevent information disclosure

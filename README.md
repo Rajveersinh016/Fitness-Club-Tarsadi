@@ -773,7 +773,7 @@ node scripts/verify-deployment.js --browser  # adds headless Chrome + screenshot
 node scripts/verify-deployment.js --url https://<preview-or-custom-domain>
 ```
 
-It reads the administrator password from `J3_ADMIN_PASSWORD` or from the git-ignored `admin-credentials.txt`, never prints it, and checks: six public pages and their content, `robots.txt`/`sitemap.xml`, `/api/health`, the login page, admin gating without a session (expect 302), sensitive paths (`/audit/**`, `/.env`, `/server/**`, `/package.json`, `/scripts/**` → 404), CSP and the other security headers, a cross-origin write being rejected with 403, a successful sign-in, every read API, all 10 admin pages, logout, and session death after logout. `--browser` then walks the same site with headless Chrome at 1440 px and 375 px, capturing console errors, failed requests and screenshots into `screenshots/verify-deployed/`.
+It reads the administrator password from `J3_ADMIN_PASSWORD` or from the git-ignored `admin-credentials.txt`, never prints it, and checks: six public pages and their content, `robots.txt`/`sitemap.xml`, `/api/health`, the login page, admin gating without a session (expect 302), an unknown path (expect a real `404`, not a `200` soft-404), sensitive paths (`/audit/**`, `/.env`, `/server/**`, `/package.json`, `/scripts/**` → `404` **and** the body must not contain the file), CSP and the other security headers, a cross-origin write being rejected with 403, a successful sign-in, every read API, all 10 admin pages, logout, and session death after logout. `--browser` then walks the same site with headless Chrome at 1440 px and 375 px, capturing console errors, failed requests and screenshots into `screenshots/verify-deployed/`.
 
 Machine-readable results land in `audit/deployment-verification.json` (git-ignored). Run it after **every** deployment — a green build is not proof that the deployment works.
 
@@ -1288,7 +1288,7 @@ If real monitoring is ever needed, the cheapest honest step is a log drain to an
 | Fonts | `preconnect` + a `<link>` in every head; no `@import` chain |
 | Images | Gallery images are `loading="lazy"`, `decoding="async"`, with intrinsic `width`/`height`; each is delivered as WebP through `<picture>` with the PNG as fallback |
 
-Measured facts (not estimates): the deployable build is **27 files / 3 153.2 KB**, of which the three gallery WebP files are **368.5 KB** (they were 2 492.5 KB as PNG — a measured **−85.2 %**). The remaining weight is the PNG fallbacks that only older browsers request. Nothing here is a Lighthouse score; no Lighthouse run was performed.
+Measured facts (not estimates): the deployable build is **28 files / 3 157.1 KB**, of which the three gallery WebP files are **368.5 KB** (they were 2 492.5 KB as PNG — a measured **−85.2 %**). The remaining weight is the PNG fallbacks that only older browsers request. Nothing here is a Lighthouse score; no Lighthouse run was performed.
 
 Rules:
 
@@ -1322,6 +1322,7 @@ Every public page carries: a unique `<title>`, a `<meta name="description">`, `<
 - Canonical host is `https://fitness-club-tarsadi.vercel.app`. If a custom domain is attached (§16.5), update the canonical URLs, the OG URLs, `sitemap.xml` and `robots.txt` in the same commit.
 - `index.html` also carries `HealthAndBeautyBusiness` JSON-LD (name, address, phone, email, URL, image). Keep the address identical to the one in the footer.
 - `robots.txt` disallows `/admin/`, `/api/`, `/audit/`, `/docs/`, `/scripts/`, `/server/` and `/tests/`, and points at the sitemap.
+- `404.html` is published so an unknown path answers with a real `404` instead of the home page and `200`. Vercel serves any top-level `404.html` in the output directory for unmatched routes; without it every mistyped URL looked like a working page to crawlers and scanners. The page is `noindex` and links back to the six public pages.
 - `sitemap.xml` lists the six public pages only — never an admin page, never a redirect target.
 - Admin pages are additionally marked `noindex, nofollow, noarchive` by the `X-Robots-Tag` header and a `<meta name="robots">` tag.
 - The home page intentionally says "Contact for pricing" rather than publishing a price that the database may contradict; authoritative prices live on `membership.html`, fetched from `GET /api/memberships`.
@@ -1331,11 +1332,12 @@ Every public page carries: a unique `<title>`, a `<meta name="description">`, `<
 ## 46. Runbook: shipping a change
 
 1. `npm test` → expect `52 passed, 0 failed`. A new behaviour needs a new assertion before it needs a deploy.
-2. `npm run build` → expect `Published 27 files …` and no leak warning; then `npm run verify:dist` → `OK`.
+2. `npm run build` → expect `Published 28 files …` and no leak warning; then `npm run verify:dist` → `OK`.
 3. If the change touches the schema: `npm run migrate:schema` (dry run), read the diff, then `--apply` **before** deploying code that writes the new column.
 4. Commit. Do not commit `.env`, `data/db.json`, `server/config/google-service-account.json`, `dist/` or `.qoder/` — they are git-ignored, and `.qoder` has additionally been removed from the index.
-5. Deploy only with explicit approval; this repository has no auto-deploy mandate and none was granted.
-6. Run the post-deploy checklist in §16.4. If step 1 or 2 fails, roll back (§47) rather than debugging in production.
+5. Push to `main` — the Vercel Git integration builds and promotes a Production deployment automatically. Treat a push as a deploy.
+6. Run `npm run verify:live` against the production URL **after** the deployment reports Ready. A green build only proves the build succeeded. If a check fails, promote the previous deployment (§47) rather than debugging in production, then fix forward on a branch.
+7. Run the post-deploy checklist in §16.4.
 
 ---
 
@@ -1484,7 +1486,7 @@ Nothing in this repository performs steps 1–3 automatically, and no agent shou
 
 `npm run build` produces `dist/` from an explicit allow-list; `npm run verify:dist` re-checks it and exits non-zero on any violation. `npm run verify:tracked` fails if Git tracks a credential-shaped path (`.env*`, `*.pem`, `service-account*`, `id_rsa`), while allowing `*.example` templates.
 
-Last measured run: **27 files, 3 153.2 KB**. Published: `index.html`, `about.html`, `facilities.html`, `gallery.html`, `membership.html`, `contact.html`, `robots.txt`, `sitemap.xml`, plus `css/`, `js/` and `assets/`. Not published, by construction: `server/`, `api/`, `admin/`, `scripts/`, `tests/`, `data/`, `audit/`, `screenshots/`, `backup_pre_migration/`, `.env*`, `*.md`, `package*.json`, `vercel.json`, `*.log`.
+Last measured run: **28 files, 3 157.1 KB**. Published: `index.html`, `about.html`, `facilities.html`, `gallery.html`, `membership.html`, `contact.html`, `404.html`, `robots.txt`, `sitemap.xml`, plus `css/`, `js/` and `assets/`. Not published, by construction: `server/`, `api/`, `admin/`, `scripts/`, `tests/`, `data/`, `audit/`, `screenshots/`, `backup_pre_migration/`, `.env*`, `*.md`, `package*.json`, `vercel.json`, `*.log`.
 
 Admin pages are deliberately absent from `dist/`: `vercel.json` rewrites `/admin/(.*)` to `/api/index.js`, and `functions["api/index.js"].includeFiles: "admin/**"` makes those files available to the function, which serves them only after the session and state checks.
 
@@ -1537,7 +1539,7 @@ Before changing anything:
 npm ci && npm test                 # 52 must pass
 npm run verify:tracked              # no credential file may be tracked by Git
 node scripts/run-browser-tests.js --quiet   # 143 must pass
-npm run build && npm run verify:dist        # 27 files, allow-list OK
+npm run build && npm run verify:dist        # 28 files, allow-list OK
 ```
 
 Rules that were established the hard way:

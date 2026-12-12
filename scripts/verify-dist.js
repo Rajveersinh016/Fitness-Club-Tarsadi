@@ -20,7 +20,7 @@ const OUT = path.join(ROOT, 'dist');
 // Must stay in sync with PUBLIC_FILES / PUBLIC_DIRS in scripts/build-static.js.
 const ALLOWED_ROOT_FILES = new Set([
   'index.html', 'about.html', 'facilities.html', 'gallery.html',
-  'membership.html', 'contact.html', 'robots.txt', 'sitemap.xml'
+  'membership.html', 'contact.html', '404.html', 'robots.txt', 'sitemap.xml'
 ]);
 const ALLOWED_ROOT_DIRS = ['css/', 'js/', 'assets/'];
 

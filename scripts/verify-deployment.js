@@ -120,10 +120,26 @@ async function httpChecks() {
   const anonApi = await get('/api/members');
   record('http', 'GET /api/members without a session', anonApi.status === 401, `HTTP ${anonApi.status}`);
 
-  const sensitive = ['/audit/IMPLEMENTATION_TRACKER.md', '/.env', '/server/server.js', '/package.json', '/scripts/build-static.js'];
-  for (const route of sensitive) {
+  // Unknown paths must 404. Vercel answers unmatched paths with index.html and
+  // HTTP 200 when the deployment has no 404.html — a soft-404 for every bad URL.
+  const ghost = await get(`/definitely-not-a-page-${Date.now()}.html`);
+  record('http', 'unknown path returns a real 404', ghost.status === 404, `HTTP ${ghost.status}`);
+  record('http', '404 page is served for unknown paths',
+    ghost.status === 404 && ghost.text.includes('This page does not exist'),
+    ghost.text.includes('This page does not exist') ? 'branded 404' : 'unexpected body');
+
+  // A 404 status alone is not enough — the body must not contain the file.
+  const sensitive = [
+    ['/audit/IMPLEMENTATION_TRACKER.md', 'Implementation Tracker'],
+    ['/.env', 'GOOGLE_PRIVATE_KEY'],
+    ['/server/server.js', 'express-rate-limit'],
+    ['/package.json', '"dependencies"'],
+    ['/scripts/build-static.js', 'PUBLIC_FILES']
+  ];
+  for (const [route, needle] of sensitive) {
     const r = await get(route);
-    record('http', `sensitive path not published: ${route}`, r.status === 404, `HTTP ${r.status}`);
+    record('http', `sensitive path not published: ${route}`,
+      r.status === 404 && !r.text.includes(needle), `HTTP ${r.status}`);
   }
 
   const home = await get('/');
@@ -257,7 +273,8 @@ async function browserChecks() {
 
   try {
     const publicPages = [['index', '/'], ['about', '/about.html'], ['facilities', '/facilities.html'],
-      ['membership', '/membership.html'], ['gallery', '/gallery.html'], ['contact', '/contact.html']];
+      ['membership', '/membership.html'], ['gallery', '/gallery.html'], ['contact', '/contact.html'],
+      ['not-found', '/a-page-that-does-not-exist']];
     for (const [name, route] of publicPages) {
       consoleErrors = [];
       failedRequests = [];
@@ -265,7 +282,8 @@ async function browserChecks() {
       await shot(`public_${name}`);
       const title = await page.title();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
-      record('browser', `live page ${route}`, Boolean(res && res.status() < 400) && title.length > 0 && !overflow,
+      const expectedStatus = name === 'not-found' ? 404 : 200;
+      record('browser', `live page ${route}`, Boolean(res && res.status() === expectedStatus) && title.length > 0 && !overflow,
         `HTTP ${res ? res.status() : 'n/a'}, "${title}", overflow=${overflow}`);
       if (consoleErrors.length) record('browser', `console clean on ${route}`, false, consoleErrors.slice(0, 2).join(' | '));
       if (failedRequests.length) record('browser', `network clean on ${route}`, false, failedRequests.slice(0, 2).join(' | '));

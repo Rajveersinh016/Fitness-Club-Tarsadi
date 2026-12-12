@@ -26,6 +26,8 @@ const OUT = path.join(ROOT, 'dist');
 // ── Explicit public allow-list ────────────────────────────────
 // Individual files published as-is (Vercel rewrites /admin/* to the
 // authenticated serverless function instead of serving it statically).
+// 404.html must be published: without it Vercel answers unmatched paths with
+// index.html and HTTP 200, which turns every bad URL into a soft success.
 const PUBLIC_FILES = [
   'index.html',
   'about.html',
@@ -33,6 +35,7 @@ const PUBLIC_FILES = [
   'gallery.html',
   'membership.html',
   'contact.html',
+  '404.html',
   'robots.txt',
   'sitemap.xml'
 ];
