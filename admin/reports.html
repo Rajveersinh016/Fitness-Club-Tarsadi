@@ -88,13 +88,8 @@
       <div class="data-table-header" style="padding: var(--space-4) var(--space-5);">
         <div class="data-table-title">Report Period</div>
         <div class="data-table-actions">
-          <select id="report-month" class="table-filter" aria-label="Select month">
-            <option value="8">August 2026 (Current)</option>
-            <option value="7">July 2026</option>
-            <option value="6">June 2026</option>
-            <option value="5">May 2026</option>
-            <option value="4">April 2026</option>
-            <option value="3">March 2026</option>
+          <select id="report-month" class="table-filter" aria-label="Select report period">
+            <option value="all">All Time</option>
           </select>
           <button class="btn btn-secondary btn-sm" id="export-report-btn">📥 Export Report CSV</button>
           <button class="btn btn-secondary btn-sm" onclick="window.print()">🖨️ Print Report</button>
@@ -167,51 +162,33 @@
 <script src="../js/admin.js"></script>
 <script>
 window.GymDB.ready.then(() => {
+  const members  = getMembers();
+  const payments = getPayments();
+  const paid     = payments.filter(p => p.status === 'Paid');
+
+  // IST today YYYY-MM-DD (matches server/services/finance.service.js)
+  const todayStr = typeof getTodayDate === 'function'
+    ? getTodayDate()
+    : new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0];
+  const [curYear, curMonth] = todayStr.split('-').map(Number);
+
   // Populate dynamic months in selector
   const monthSelect = document.getElementById('report-month');
   if (monthSelect) {
     const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    const curDate = new Date();
-    monthSelect.innerHTML = '';
+    monthSelect.innerHTML = '<option value="all">All Time (Overview)</option>';
     for (let i = 0; i < 6; i++) {
-      const d = new Date(curDate.getFullYear(), curDate.getMonth() - i, 1);
+      const d = new Date(Date.UTC(curYear, curMonth - 1 - i, 1));
+      const y = d.getUTCFullYear();
+      const m = d.getUTCMonth() + 1;
+      const ym = `${y}-${String(m).padStart(2, '0')}`;
       const opt = document.createElement('option');
-      opt.value = d.getMonth() + 1;
-      opt.textContent = `${monthNames[d.getMonth()]} ${d.getFullYear()}${i === 0 ? ' (Current)' : ''}`;
+      opt.value = ym;
+      opt.textContent = `${monthNames[m - 1]} ${y}${i === 0 ? ' (Current)' : ''}`;
       monthSelect.appendChild(opt);
     }
   }
-  const members  = getMembers();
-  const payments = getPayments();
 
-  // Stats
-  const paid     = payments.filter(p => p.status === 'Paid');
-  const paidAmt  = paid.reduce((s, p) => s + p.amount, 0);
-  // Outstanding dues come from the member ledger, matching the dashboard and Fees page
-  const pendAmt  = members.reduce((s, m) => s + (Number(m.pendingAmount) || 0), 0);
-  const now = new Date();
-  const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
-  const newMems  = members.filter(m => m.joinDate >= firstOfMonth).length;
-
-  // KPI values
-  const collectedEl = document.getElementById('rep-collected');
-  if (collectedEl) collectedEl.textContent = formatCurrency(paidAmt);
-  const pendingEl = document.getElementById('rep-pending');
-  if (pendingEl) pendingEl.textContent = formatCurrency(pendAmt);
-  const newMemEl = document.getElementById('rep-new');
-  if (newMemEl) newMemEl.textContent = String(newMems);
-
-
-  // Charts
-  setTimeout(() => {
-    const rd = getRevenueData();
-    const adSvg = document.getElementById('rep-revenue-chart');
-    if (adSvg) drawLineChart(adSvg, rd.collected, rd.months, { width: adSvg.parentElement.offsetWidth || 500 });
-
-    
-  }, 150);
-
-  // Plan breakdown
   const plans = [
     { key: 'monthly',    label: 'Monthly' },
     { key: 'quarterly',  label: 'Quarterly' },
@@ -223,24 +200,55 @@ window.GymDB.ready.then(() => {
     const label = String(membership || '').toLowerCase();
     return id === plan.key || label.startsWith(plan.label.toLowerCase());
   };
-  const planStats = plans.map(plan => {
-    const planMembers = members.filter(m => matchesPlan(m.planId, m.membership, plan));
-    const planPaid = paid.filter(p => matchesPlan(null, p.plan, plan)).reduce((s, p) => s + p.amount, 0);
-    const planPend = planMembers.reduce((s, m) => s + (Number(m.pendingAmount) || 0), 0);
-    return { plan: plan.label, count: planMembers.length, paid: planPaid, pending: planPend };
-  });
-  const planTbody = document.getElementById('plan-breakdown-tbody');
-  if (planTbody) {
-    planTbody.innerHTML = planStats.map(p => `
-      <tr>
-        <td><span class="badge badge-neutral">${p.plan}</span></td>
-        <td><strong>${p.count}</strong></td>
-        <td style="color:var(--success); font-weight:700;">${formatCurrency(p.paid)}</td>
-        <td style="color:var(--warning); font-weight:700;">${formatCurrency(p.pending)}</td>
-        <td>${members.length > 0 ? Math.round(p.count / members.length * 100) : 0}%</td>
-      </tr>
-    `).join('');
+
+  function renderPeriodReport(period) {
+    const isAll = !period || period === 'all';
+    const currentYm = `${curYear}-${String(curMonth).padStart(2, '0')}`;
+    const filteredPaid = isAll
+      ? paid
+      : paid.filter(p => String(p.date || '').startsWith(period));
+    const paidAmt = filteredPaid.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+    // Outstanding dues come from the member ledger, matching the dashboard and Fees page
+    const pendAmt = members.reduce((s, m) => s + (Number(m.pendingAmount) || 0), 0);
+    const targetYm = isAll ? currentYm : period;
+    const newMems = members.filter(m => String(m.joinDate || '').startsWith(targetYm)).length;
+
+    const collectedEl = document.getElementById('rep-collected');
+    if (collectedEl) collectedEl.textContent = formatCurrency(paidAmt);
+    const pendingEl = document.getElementById('rep-pending');
+    if (pendingEl) pendingEl.textContent = formatCurrency(pendAmt);
+    const newMemEl = document.getElementById('rep-new');
+    if (newMemEl) newMemEl.textContent = String(newMems);
+
+    const planStats = plans.map(plan => {
+      const planMembers = members.filter(m => matchesPlan(m.planId, m.membership, plan));
+      const planPaid = filteredPaid.filter(p => matchesPlan(null, p.plan, plan)).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+      const planPend = planMembers.reduce((s, m) => s + (Number(m.pendingAmount) || 0), 0);
+      return { plan: plan.label, count: planMembers.length, paid: planPaid, pending: planPend };
+    });
+    const planTbody = document.getElementById('plan-breakdown-tbody');
+    if (planTbody) {
+      planTbody.innerHTML = planStats.map(p => `
+        <tr>
+          <td><span class="badge badge-neutral">${p.plan}</span></td>
+          <td><strong>${p.count}</strong></td>
+          <td style="color:var(--success); font-weight:700;">${formatCurrency(p.paid)}</td>
+          <td style="color:var(--warning); font-weight:700;">${formatCurrency(p.pending)}</td>
+          <td>${members.length > 0 ? Math.round(p.count / members.length * 100) : 0}%</td>
+        </tr>
+      `).join('');
+    }
   }
+
+  renderPeriodReport(monthSelect ? monthSelect.value : 'all');
+  monthSelect?.addEventListener('change', () => renderPeriodReport(monthSelect.value));
+
+  // Charts
+  setTimeout(() => {
+    const rd = getRevenueData();
+    const adSvg = document.getElementById('rep-revenue-chart');
+    if (adSvg) drawLineChart(adSvg, rd.collected, rd.months, { width: adSvg.parentElement.offsetWidth || 500 });
+  }, 150);
 
   // Member status overview
   const statusHost = document.getElementById('rep-status-chart');

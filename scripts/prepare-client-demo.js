@@ -39,9 +39,9 @@ const MODE_WIPE = HAS('--wipe');
 const MODE_ADMIN_ONLY = HAS('--admin-only');
 const MODE_DATA_ONLY = HAS('--data-only');
 const ADMIN_USERNAME = ARG_VALUE('--username') || 'admin';
-const ADMIN_PASSWORD = ARG_VALUE('--password') || 'J3Fitness@Demo2026';
-const ADMIN_EMAIL = ARG_VALUE('--email') || process.env.GMAIL_SMTP_USER || 'admin@j3fitnessstudio.com';
-const ADMIN_NAME = 'J3 Master Admin';
+const ADMIN_PASSWORD = ARG_VALUE('--password') || process.env.ADMIN_INITIAL_PASSWORD || '';
+const ADMIN_EMAIL = ARG_VALUE('--email') || process.env.GMAIL_SMTP_USER || 'admin@fitnessclubtarsadi.com';
+const ADMIN_NAME = 'Fitness Club Tarsadi Admin';
 
 const PLANS = [
   { id: 'monthly', name: 'Monthly Plan', durationMonths: 1, price: 1500, feeAmount: 1500, features: ['Full Gym Access', 'Cardio & Strength'] },
@@ -247,6 +247,9 @@ async function clearWorksheet(db, sheetName, keepIds = []) {
 }
 
 async function resetAdminAccount(db) {
+  if (!ADMIN_PASSWORD || ADMIN_PASSWORD.length < 10) {
+    throw new Error('Provide a strong password via --password "<Password>" or ADMIN_INITIAL_PASSWORD (min 10 chars).');
+  }
   console.log('\n[1/3] Resetting administrator account…');
   const existing = await db.getAll(WORKSHEETS.ADMIN_USERS);
   for (const user of existing) {

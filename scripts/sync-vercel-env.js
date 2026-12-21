@@ -44,7 +44,7 @@ function parseEnvFile(filePath) {
 }
 
 function runVercel(args, input) {
-  const result = spawnSync('npx', ['--yes', 'vercel', ...args], {
+  const result = spawnSync('vercel', args, {
     cwd: ROOT,
     input,
     encoding: 'utf8',
@@ -83,10 +83,18 @@ function buildVariables() {
   vars.push(['SESSION_SECRET', env.SESSION_SECRET || crypto.randomBytes(32).toString('hex')]);
 
   // --- CORS allow-list ---
-  vars.push(['ALLOWED_ORIGINS', 'https://fitness-club-tarsadi.vercel.app']);
+  const envOrigins = (env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(o => o && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o));
+  const origins = [...new Set(['https://fitness-club-tarsadi.vercel.app', ...envOrigins])];
+  vars.push(['ALLOWED_ORIGINS', origins.join(',')]);
 
-  // --- Email delivery (Gmail SMTP app password) ---
-  const emailVars = [
+  // --- Email, SMS & cache settings ---
+  vars.push(['COMMUNICATION_TEST_MODE', env.COMMUNICATION_TEST_MODE || 'email_only']);
+
+  const optionalVars = [
+    'SHEETS_CACHE_TTL_MS',
     'EMAIL_PROVIDER',
     'GMAIL_SMTP_USER',
     'GMAIL_SMTP_APP_PASSWORD',
@@ -103,7 +111,7 @@ function buildVariables() {
     'MSG91_SENDER_ID',
     'MSG91_TEMPLATE_ID'
   ];
-  for (const key of emailVars) {
+  for (const key of optionalVars) {
     if (env[key]) vars.push([key, env[key]]);
   }
 
@@ -131,9 +139,7 @@ function main() {
   let failures = 0;
   for (const targetEnv of TARGET_ENVS) {
     for (const [key, value] of vars) {
-      // Remove any previous value so `env add` never blocks on an overwrite prompt
-      runVercel(['env', 'rm', key, targetEnv, '--yes'], undefined);
-      const result = runVercel(['env', 'add', key, targetEnv], value);
+      const result = runVercel(['env', 'add', key, targetEnv, '--force', '--yes'], value);
       if (result.ok) {
         console.log(`  ✅ ${key} → ${targetEnv} (${String(value).length} chars)`);
       } else {

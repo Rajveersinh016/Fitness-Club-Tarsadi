@@ -12,8 +12,8 @@
  *   3. Browser — optional headless Chrome walkthrough with screenshots and
  *               console/network error capture.
  *
- * Credentials: read from `J3_ADMIN_PASSWORD`, or from `admin-credentials.txt`
- * in the repository root (git-ignored). The password is never printed.
+ * Credentials: read from `ADMIN_PASSWORD` (or `J3_ADMIN_PASSWORD`), or from
+ * `admin-credentials.txt` in the repository root (git-ignored). The password is never printed.
  *
  * Usage
  *   node scripts/verify-deployment.js
@@ -47,6 +47,7 @@ const record = (area, check, ok, detail = '') => {
 };
 
 function adminPassword() {
+  if (process.env.ADMIN_PASSWORD) return process.env.ADMIN_PASSWORD.trim();
   if (process.env.J3_ADMIN_PASSWORD) return process.env.J3_ADMIN_PASSWORD.trim();
   const file = path.join(ROOT, 'admin-credentials.txt');
   if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8').trim();
@@ -163,7 +164,7 @@ async function authChecks() {
   const password = adminPassword();
   if (!password) {
     record('auth', 'administrator credentials available', false,
-      'set J3_ADMIN_PASSWORD or create admin-credentials.txt');
+      'set ADMIN_PASSWORD or create admin-credentials.txt');
     return;
   }
 

@@ -6,7 +6,7 @@
  *   node scripts/create-admin.js <username> <password> [role] [fullName] [email]
  *
  * Example:
- *   node scripts/create-admin.js admin admin123 "Super Admin" "Master Admin" "admin@j3fitness.com"
+ *   node scripts/create-admin.js admin admin123 "Super Admin" "Master Admin" "admin@fitnessclubtarsadi.com"
  */
 'use strict';
 
@@ -32,8 +32,8 @@ async function main() {
   }
 
   const role = args[2] || ROLES.SUPER_ADMIN;
-  const fullName = args[3] || 'J3 Studio Admin';
-  const email = args[4] || 'admin@j3fitness.com';
+  const fullName = args[3] || 'Fitness Club Tarsadi Admin';
+  const email = args[4] || 'admin@fitnessclubtarsadi.com';
 
   console.log('========================================================');
   console.log('FITNESS CLUB TARSADI — ADMIN USER PROVISIONING');
