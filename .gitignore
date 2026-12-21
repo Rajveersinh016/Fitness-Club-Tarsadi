@@ -1,0 +1,58 @@
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# IDE / Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Node / Build files (if any tools used)
+node_modules/
+dist/
+.output/
+.vercel/
+
+# Logs & temp files
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Gemini / Antigravity internal directories
+.gemini/
+.agents/
+brain/
+
+# Environment & credential files
+.env
+.env.*
+!.env.example
+server/.env
+server/.env.*
+server/config/google-service-account*.json
+google-service-account*.json
+data/*.json
+!data/test-users.example.json
+data/*.tmp
+*.tmp
+*.key
+*.pem
+service-account*.json
+credentials*.json
+screenshots/
+
+# Temporary backups & scratch files
+backup_pre_migration/
+backups/
+scratch/
+admin-credentials*.txt
+audit/deployment-verification.json
+
+# Build output & local tooling state
+dist/
+.vercel/
+.qoder/
+coverage/

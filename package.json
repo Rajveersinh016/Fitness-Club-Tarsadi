@@ -1,0 +1,44 @@
+{
+  "name": "fitness-club-tarsadi",
+  "version": "2.1.0",
+  "description": "Fitness Club Tarsadi — Gym Management System",
+  "main": "server/server.js",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node server/server.js",
+    "dev": "nodemon server/server.js",
+    "build": "node scripts/build-static.js",
+    "verify:dist": "node scripts/verify-dist.js",
+    "verify:tracked": "node scripts/check-tracked-credentials.js",
+    "verify:live": "node scripts/verify-deployment.js",
+    "test": "node tests/run-tests.js",
+    "test:integration": "node server/tests/test-suite.js",
+    "init:sheets": "node scripts/initialize-google-sheet.js",
+    "migrate:schema": "node scripts/migrate-schema.js",
+    "migrate:data": "node scripts/migrate-existing-data.js",
+    "admin:create": "node scripts/create-admin.js",
+    "admin:reset-password": "node scripts/reset-admin-password.js",
+    "db:reset": "node server/scripts/reset-db.js",
+    "db:backup": "node scripts/backup-database.js",
+    "seed:test": "node server/scripts/seed-test-users.js"
+  },
+  "dependencies": {
+    "axios": "^1.7.7",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0",
+    "express-rate-limit": "^8.7.4",
+    "googleapis": "^190.0.0",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "nodemailer": "^10.6.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.7",
+    "puppeteer-core": "^25.17.0"
+  }
+}

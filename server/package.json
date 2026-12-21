@@ -1,0 +1,10 @@
+{
+  "name": "fitness-club-tarsadi-backend",
+  "version": "2.1.0",
+  "private": true,
+  "description": "Backend source for Fitness Club Tarsadi. The single dependency manifest for this repository is the ROOT package.json — run `npm install` from the repository root, never from this folder.",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

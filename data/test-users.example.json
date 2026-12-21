@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "environment": "TEST_EXAMPLE",
+  "description": "Example structure for real test user seed files. Do not commit actual sensitive contact details.",
+  "users": [
+    {
+      "id": "TEST-001",
+      "memberId": "TEST-001",
+      "name": "Example User 1",
+      "phone": "919999900001",
+      "email": "user1@example.com",
+      "gender": "Male",
+      "planId": "annual",
+      "membership": "Annual Plan",
+      "joinDate": "2026-01-01",
+      "expiryDate": "2027-01-01",
+      "feeAmount": 13000,
+      "feeStatus": "Paid",
+      "status": "Active"
+    }
+  ]
+}

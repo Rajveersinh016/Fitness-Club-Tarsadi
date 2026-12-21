@@ -1,0 +1,30 @@
+# Vercel upload exclusions (SEC-01).
+# Files listed here are never uploaded to Vercel at all, so they can never be
+# served publicly and never inflate the build size.
+# NOTE: server/ must stay uploaded — the serverless function requires it.
+
+# Secrets and local environment
+.env
+.env.*
+google-service-account.json
+*.pem
+
+# Internal development material
+audit/
+docs/
+screenshots/
+scratch/
+backup_pre_migration/
+data/
+server/tests/
+server/node_modules/
+.qoder/
+.vercel/
+
+# Documentation and metadata
+*.md
+*.log
+
+# Tooling caches
+coverage/
+dist/

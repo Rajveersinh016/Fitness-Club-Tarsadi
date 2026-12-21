@@ -1,0 +1,72 @@
+# J3 Fitness Studio — Continuous Integration
+#
+# Scope and hard limits:
+#   * No production credentials are ever provided to this workflow.
+#   * Google Sheets is disabled, so production data is unreachable.
+#   * The email provider is stubbed by the test suite; no real message can be sent.
+#   * Nothing is deployed from CI. Deployment stays a manual, owner-approved step.
+#
+# The workflow only proves that the repository is buildable, syntactically valid,
+# testable and safe to publish.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Syntax, tests and deploy allow-list
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # No job-level `env` block on purpose. tests/api.test.js pins NODE_ENV,
+    # GOOGLE_SHEETS_ENABLED, ENFORCE_GOOGLE_SHEETS, SESSION_SECRET and a
+    # throwaway LOCAL_DB_PATH in os.tmpdir() before it loads the server, so the
+    # suite is already isolated from production data and from this machine.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Use Node.js 20
+        uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      # One manifest on purpose: server/package.json declares no dependencies and
+      # server/package-lock.json was removed in the release commit. Everything the
+      # backend needs comes from the root manifest, which Node resolves for
+      # server/server.js by walking up to node_modules/ at the repository root.
+      - name: Install dependencies (reproducible)
+        run: npm ci --no-audit --fund=false
+
+      - name: Syntax check every JavaScript file
+        run: |
+          set -euo pipefail
+          find . \
+            -path ./node_modules -prune -o \
+            -path ./server/node_modules -prune -o \
+            -path ./dist -prune -o \
+            -name '*.js' -print0 \
+            | xargs -0 -n1 node --check
+          echo "Syntax OK"
+
+      - name: Automated test suite (isolated temporary database)
+        run: npm test
+
+      - name: Static deployment build
+        run: npm run build
+
+      - name: Verify the deploy output publishes nothing private
+        run: node scripts/verify-dist.js
+
+      - name: Verify no credential file is tracked by Git
+        run: node scripts/check-tracked-credentials.js

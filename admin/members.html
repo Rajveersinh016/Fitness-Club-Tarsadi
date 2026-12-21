@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Members | Fitness Club Tarsadi Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/admin.css">
+  <link rel="stylesheet" href="../css/responsive.css">
+  <style id="auth-shield">body { display: none !important; }</style>
+  <script>
+    if (window.location.protocol === 'file:') {
+      document.documentElement.innerHTML = '<body style="background:#0E100F;color:#EF4444;font-family:sans-serif;padding:40px;text-align:center;"><h2>Direct file:// protocol access is blocked for security.</h2><p style="color:#A1A1AA;">Please run the backend server and open <a href="http://localhost:5000/admin/login.html" style="color:#C8F536;">http://localhost:5000/admin/login.html</a></p></body>';
+      window.stop();
+    }
+  </script>
+</head>
+<body class="admin-body">
+
+<!-- Sidebar (same structure as dashboard) -->
+<aside class="sidebar" id="sidebar" role="navigation" aria-label="Admin sidebar">
+  <div class="sidebar-header">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon">G</div>
+      <div>
+        <div class="sidebar-logo-text">FITNESS CLUB TARSADI</div>
+        <div class="sidebar-logo-sub">Admin Panel</div>
+      </div>
+    </div>
+    <button class="sidebar-close" id="sidebar-close" aria-label="Close sidebar">✕</button>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="sidebar-section-label">MAIN</div>
+    <a href="dashboard.html"  class="sidebar-item" id="nav-dashboard">Dashboard</a>
+
+    <div class="sidebar-section-label">MEMBERS</div>
+    <a href="members.html"    class="sidebar-item active" id="nav-members">Members</a>
+    <a href="plans.html"      class="sidebar-item" id="nav-plans">Plans & Pricing</a>
+
+    <div class="sidebar-section-label">FINANCE</div>
+    <a href="fees.html"       class="sidebar-item" id="nav-fees">Fees & Pending</a>
+    <a href="payments.html"   class="sidebar-item" id="nav-payments">Payments</a>
+    <a href="receipts.html"   class="sidebar-item" id="nav-receipts">Receipts</a>
+
+    <div class="sidebar-section-label">REPORTING</div>
+    <a href="reports.html"    class="sidebar-item" id="nav-reports">Monthly Reports</a>
+
+    <div class="sidebar-section-label">COMMUNICATION</div>
+    <a href="inquiries.html"  class="sidebar-item" id="nav-inquiries">Inquiries</a>
+
+    <div class="sidebar-section-label">SYSTEM</div>
+    <a href="settings.html"   class="sidebar-item" id="nav-settings">Settings</a>
+    <a href="../index.html"   class="sidebar-item" target="_blank">View Website</a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="admin-profile">
+      <div class="admin-avatar" aria-hidden="true">AD</div>
+      <div class="admin-profile-info">
+        <div class="admin-profile-name">Admin</div>
+        <div class="admin-profile-role">Gym Manager</div>
+      </div>
+    </div>
+    <button class="sidebar-item" data-logout style="color: var(--danger);">
+      Logout
+    </button>
+  </div>
+</aside>
+<div class="sidebar-overlay" id="sidebar-overlay" aria-hidden="true"></div>
+
+<div class="admin-main">
+  <header class="admin-topbar" role="banner">
+    <div class="topbar-left">
+      <button class="topbar-menu-btn" id="topbar-menu-btn" aria-label="Open sidebar">☰</button>
+      <div>
+        <div class="topbar-title">Members</div>
+        <div class="topbar-subtitle">Manage all gym members</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-search" role="search">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input type="search" id="global-search" placeholder="Search…" aria-label="Global search">
+      </div>
+      
+    </div>
+  </header>
+
+  <main class="admin-content">
+    <!-- Stats -->
+    <div class="mini-stats-grid" style="margin-bottom: var(--space-6);">
+      <div class="mini-stat">
+        <div class="mini-stat-value" id="stat-total">—</div>
+        <div class="mini-stat-label">Total Members</div>
+      </div>
+      <div class="mini-stat">
+        <div class="mini-stat-value" id="stat-active" style="color: var(--success);">—</div>
+        <div class="mini-stat-label">Active</div>
+      </div>
+      <div class="mini-stat">
+        <div class="mini-stat-value" id="stat-expiring" style="color: var(--warning);">—</div>
+        <div class="mini-stat-label">Expiring (30d)</div>
+      </div>
+      <div class="mini-stat">
+        <div class="mini-stat-value" id="stat-pending" style="color: var(--danger);">—</div>
+        <div class="mini-stat-label">Pending Dues</div>
+      </div>
+    </div>
+
+    <!-- Members Table -->
+    <div class="data-table-wrapper">
+      <div class="data-table-header">
+        <div class="data-table-title">All Members</div>
+        <div class="data-table-actions">
+          <div class="table-search" role="search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            <input type="search" id="member-search" placeholder="Search by name, ID, phone…" aria-label="Search members">
+          </div>
+          <select id="status-filter" class="table-filter" aria-label="Filter by status">
+            <option value="all">All Status</option>
+            <option value="active">Active</option>
+            <option value="expired">Expired</option>
+                        <option value="expiring">Expiring Soon</option>
+            <option value="pending">Pending Fee</option>
+            <option value="overdue">Overdue Fee</option>
+          </select>
+          <select id="membership-filter" class="table-filter" aria-label="Filter by membership">
+            <option value="all">All Plans</option>
+            <option value="Monthly">Monthly</option>
+            <option value="Quarterly">Quarterly</option>
+            <option value="Half-Yearly">Half-Yearly</option>
+            <option value="Annual">Annual</option>
+          </select>
+          <button class="btn btn-primary btn-sm" data-modal-open="add-member-modal" id="add-member-btn">
+            ➕ Add Member
+          </button>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th class="sortable" data-sort="id">Member ID</th>
+              <th class="sortable" data-sort="name">Name</th>
+              <th>Phone</th>
+              <th>Membership</th>
+              <th class="sortable" data-sort="joinDate">Joined</th>
+              <th class="sortable" data-sort="expiryDate">Expiry</th>
+              <th>Fee Status</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="members-tbody">
+            <tr><td colspan="9"><div class="empty-state"><span class="empty-state-icon" aria-hidden="true">⏳</span><h3>Loading…</h3></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-pagination">
+        <div class="pagination-info" id="pagination-info">Showing — members</div>
+        <div class="pagination-controls" id="pagination" role="navigation" aria-label="Pagination"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Add Member Modal -->
+<div class="modal-backdrop" id="add-member-modal" role="dialog" aria-modal="true" aria-labelledby="add-member-title">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h2 class="modal-title" id="add-member-title">Add New Member</h2>
+      <button class="modal-close" data-modal-close aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="add-member-form" novalidate>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="add-name">Full Name <span class="required">*</span></label>
+            <input type="text" id="add-name" class="form-input" placeholder="Enter full name" required aria-required="true">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="add-phone">Phone <span class="required">*</span></label>
+            <input type="tel" id="add-phone" class="form-input" placeholder="10-digit phone number" required aria-required="true">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="add-email">Email</label>
+            <input type="email" id="add-email" class="form-input" placeholder="Optional">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="add-plan">Membership Plan <span class="required">*</span></label>
+            <select id="add-plan" class="form-select" required aria-required="true">
+              <option value="">Select plan</option>
+              <option value="Monthly">Monthly Plan (1 Month) — ₹1,500</option>
+              <option value="Quarterly">Quarterly Plan (3 Months) — ₹4,000</option>
+              <option value="Half-Yearly">Half-Yearly Plan (6 Months) — ₹7,500</option>
+              <option value="Annual">Annual Plan (12 Months) — ₹13,000</option>
+            </select>
+            <div id="add-plan-price-hint" style="margin-top:6px; font-size:var(--font-xs); color:var(--accent); font-weight:700;"></div>
+          </div>
+        </div>
+        <div class="card" style="background: var(--warning-subtle); border-color: rgba(245,158,11,0.3); padding: var(--space-4); font-size: var(--font-xs); color: var(--text-secondary);">
+          💾 <strong>Database Mode:</strong> Member will be saved directly to the backend database.
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary btn-sm" data-modal-close>Cancel</button>
+      <button class="btn btn-primary btn-sm" id="submit-add-member-btn" type="submit" form="add-member-form">
+        Add Member
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Member Modal -->
+<div class="modal-backdrop" id="edit-member-modal" role="dialog" aria-modal="true" aria-labelledby="edit-member-title">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h2 class="modal-title" id="edit-member-title">Edit Member</h2>
+      <button class="modal-close" data-modal-close aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="edit-member-form" novalidate>
+        <input type="hidden" id="edit-id">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="edit-name">Full Name <span class="required">*</span></label>
+            <input type="text" id="edit-name" class="form-input" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="edit-phone">Phone <span class="required">*</span></label>
+            <input type="tel" id="edit-phone" class="form-input" required>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="edit-email">Email</label>
+            <input type="email" id="edit-email" class="form-input">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="edit-plan">Membership Plan</label>
+            <select id="edit-plan" class="form-select">
+              <option value="Monthly">Monthly Plan (1 Month) — ₹1,500</option>
+              <option value="Quarterly">Quarterly Plan (3 Months) — ₹4,000</option>
+              <option value="Half-Yearly">Half-Yearly Plan (6 Months) — ₹7,500</option>
+              <option value="Annual">Annual Plan (12 Months) — ₹13,000</option>
+            </select>
+            <div id="edit-plan-price-hint" style="margin-top:6px; font-size:var(--font-xs); color:var(--accent); font-weight:700;"></div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="edit-status">Status</label>
+            <select id="edit-status" class="form-select">
+              <option value="Active">Active</option>
+              <option value="Expired">Expired</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="edit-notes">Notes</label>
+            <input type="text" id="edit-notes" class="form-input" placeholder="Optional notes">
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary btn-sm" data-modal-close>Cancel</button>
+      <button class="btn btn-primary btn-sm" id="submit-edit-member-btn" type="submit" form="edit-member-form">
+        Save Changes
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Email Reminder Modal -->
+<div class="modal-backdrop" id="email-remind-modal" role="dialog" aria-modal="true" aria-labelledby="email-remind-title">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <h2 class="modal-title" id="email-remind-title">✉️ Email Reminder</h2>
+      <button class="modal-close" data-modal-close aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex; align-items:center; gap:var(--space-3); margin-bottom:var(--space-4);">
+        <div class="user-avatar" id="email-member-avatar">—</div>
+        <div>
+          <div style="font-weight:700; color:var(--text-dark);" id="email-member-name">—</div>
+          <div style="font-size:var(--font-xs); color:var(--text-muted);" id="email-member-address">—</div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="email-subject">Subject</label>
+        <input type="text" id="email-subject" class="form-input" value="Fee Reminder — Fitness Club Tarsadi">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="email-body">Message</label>
+        <textarea id="email-body" class="form-textarea" style="min-height:120px;"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary btn-sm" data-modal-close>Cancel</button>
+      <button class="btn btn-primary btn-sm" id="email-send-btn">✉️ Send Email</button>
+    </div>
+  </div>
+</div>
+
+<!-- Payment Modal -->
+<div class="modal-backdrop" id="payment-modal" role="dialog" aria-modal="true" aria-labelledby="payment-modal-title">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h2 class="modal-title" id="payment-modal-title">💳 Record Payment</h2>
+      <button class="modal-close" data-modal-close aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="payment-member-info" style="margin-bottom: var(--space-5); padding: var(--space-4); background: var(--bg-input); border-radius: var(--radius); font-size: var(--font-sm); color: var(--text-secondary);">
+        Recording payment for: <strong id="payment-member-name" style="color:var(--accent);">—</strong>
+      </div>
+      <form id="payment-form" novalidate>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="payment-member-select">Member <span class="required">*</span></label>
+            <select id="payment-member-select" class="form-select" required aria-required="true">
+              <option value="">Select member</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="payment-amount">Amount (₹) <span class="required">*</span></label>
+            <input type="number" id="payment-amount" class="form-input" placeholder="Enter amount" required>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="payment-method">Payment Method <span class="required">*</span></label>
+            <select id="payment-method" class="form-select" required>
+              <option value="">Select method</option>
+              <option value="Cash">Cash</option>
+              <option value="UPI">UPI</option>
+              <option value="Card">Card</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="payment-ref">Reference / Transaction ID</label>
+            <input type="text" id="payment-ref" class="form-input" placeholder="Optional">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="payment-notes">Notes</label>
+          <textarea id="payment-notes" class="form-textarea" placeholder="Optional notes" style="min-height:80px;"></textarea>
+        </div>
+        <div class="card" style="background: var(--warning-subtle); border-color: rgba(245,158,11,0.3); padding: var(--space-4); font-size: var(--font-xs); color: var(--text-secondary);">
+          💾 <strong>Database Mode:</strong> Payment saved directly to backend database. Receipt generated.
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary btn-sm" data-modal-close>Cancel</button>
+      <button class="btn btn-primary btn-sm" id="record-payment-btn">Record Payment</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/db.js"></script>
+<script src="../js/data.js"></script>
+<script src="../js/main.js"></script>
+<script src="../js/admin.js"></script>
+<script src="../js/email-client.js"></script>
+<script src="../js/reminder-engine.js"></script>
+<script src="../js/members.js"></script>
+<script>
+// Populate member select in payment modal
+window.GymDB.ready.then(() => {
+  const sel = document.getElementById('payment-member-select');
+  if (sel) {
+    const members = getMembers();
+    sel.innerHTML = '<option value="">Select member</option>' +
+      members.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)} (${escapeHtml(m.id)})</option>`).join('');
+  }
+
+  sel?.addEventListener('change', function() {
+    const m = getMemberById(this.value);
+    if (m) document.getElementById('payment-member-name').textContent = m.name;
+  });
+
+  document.getElementById('record-payment-btn')?.addEventListener('click', async function() {
+    const memberId = document.getElementById('payment-member-select').value;
+    const amount   = document.getElementById('payment-amount').value;
+    const method   = document.getElementById('payment-method').value;
+    const ref      = document.getElementById('payment-ref').value;
+    const notes    = document.getElementById('payment-notes').value;
+
+    if (!memberId || !amount || !method) {
+      showToast('Please fill in all required fields.', 'danger', 'Validation Error');
+      return;
+    }
+
+    const btn = this;
+    btn.disabled = true;
+    btn.textContent = 'Recording…';
+
+    try {
+      const res = await fetch('/api/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          memberId,
+          amount: Number(amount),
+          method,
+          reference: ref,
+          notes
+        })
+      });
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+        if (window.GymDB) await window.GymDB.sync();
+        closeModal('payment-modal');
+        document.getElementById('payment-form')?.reset();
+        document.getElementById('payment-member-name').textContent = '—';
+        allMembers = getMembers();
+        applyFilter(getActiveFilter(), document.getElementById('member-search')?.value || '');
+        showToast(data.message, 'success', 'Payment Recorded');
+      } else {
+        showToast(data.error || 'Failed to record payment.', 'danger', 'Payment Error');
+      }
+    } catch (err) {
+      showToast('Network error while recording payment.', 'danger', 'Error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Record Payment';
+    }
+  });
+});
+</script>
+</body>
+</html>

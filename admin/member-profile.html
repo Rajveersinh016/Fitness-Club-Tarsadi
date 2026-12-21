@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Member Profile | Fitness Club Tarsadi Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/admin.css">
+  <link rel="stylesheet" href="../css/responsive.css">
+  <style id="auth-shield">body { display: none !important; }</style>
+  <script>
+    if (window.location.protocol === 'file:') {
+      document.documentElement.innerHTML = '<body style="background:#0E100F;color:#EF4444;font-family:sans-serif;padding:40px;text-align:center;"><h2>Direct file:// protocol access is blocked for security.</h2><p style="color:#A1A1AA;">Please run the backend server and open <a href="http://localhost:5000/admin/login.html" style="color:#C8F536;">http://localhost:5000/admin/login.html</a></p></body>';
+      window.stop();
+    }
+  </script>
+</head>
+<body class="admin-body">
+
+<aside class="sidebar" id="sidebar" role="navigation" aria-label="Admin sidebar">
+  <div class="sidebar-header">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon">G</div>
+      <div>
+        <div class="sidebar-logo-text">FITNESS CLUB TARSADI</div>
+        <div class="sidebar-logo-sub">Admin Panel</div>
+      </div>
+    </div>
+    <button class="sidebar-close" id="sidebar-close" aria-label="Close sidebar">✕</button>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="sidebar-section-label">MAIN</div>
+    <a href="dashboard.html"  class="sidebar-item " id="nav-dashboard">Dashboard</a>
+
+    <div class="sidebar-section-label">MEMBERS</div>
+    <a href="members.html"    class="sidebar-item active" id="nav-members">Members</a>
+    <a href="plans.html"      class="sidebar-item" id="nav-plans">Plans & Pricing</a>
+
+    <div class="sidebar-section-label">FINANCE</div>
+    <a href="fees.html"       class="sidebar-item " id="nav-fees">Fees & Pending</a>
+    <a href="payments.html"   class="sidebar-item " id="nav-payments">Payments</a>
+    <a href="receipts.html"   class="sidebar-item " id="nav-receipts">Receipts</a>
+
+    <div class="sidebar-section-label">REPORTING</div>
+    <a href="reports.html"    class="sidebar-item " id="nav-reports">Monthly Reports</a>
+
+    <div class="sidebar-section-label">COMMUNICATION</div>
+    <a href="inquiries.html"  class="sidebar-item " id="nav-inquiries">Inquiries</a>
+
+    <div class="sidebar-section-label">SYSTEM</div>
+    <a href="settings.html"   class="sidebar-item " id="nav-settings">Settings</a>
+    <a href="../index.html"   class="sidebar-item" target="_blank">View Website</a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="admin-profile">
+      <div class="admin-avatar" aria-hidden="true">AD</div>
+      <div class="admin-profile-info">
+        <div class="admin-profile-name">Admin</div>
+        <div class="admin-profile-role">Super Admin</div>
+      </div>
+    </div>
+    <button class="sidebar-item" data-logout style="color: var(--danger);">
+      Logout
+    </button>
+  </div>
+</aside>
+<div class="sidebar-overlay" id="sidebar-overlay" aria-hidden="true"></div>
+
+<div class="admin-main">
+  <header class="admin-topbar" role="banner">
+    <div class="topbar-left">
+      <button class="topbar-menu-btn" id="topbar-menu-btn" aria-label="Open sidebar">☰</button>
+      <div>
+        <div class="topbar-title">Member Profile</div>
+        <div class="topbar-subtitle"><a href="members.html" style="color:var(--text-muted); text-decoration:underline;">← Back to Members</a></div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      
+    </div>
+  </header>
+
+  <main class="admin-content" id="profile-content">
+    <div class="empty-state" style="min-height: 50vh;">
+      <span class="empty-state-icon" aria-hidden="true">⏳</span>
+      <h3>Loading member…</h3>
+    </div>
+  </main>
+</div>
+
+<!-- Receipt Modal -->
+<div class="modal-backdrop" id="receipt-modal" role="dialog" aria-modal="true" aria-labelledby="receipt-modal-title">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h2 class="modal-title" id="receipt-modal-title">🧾 Receipt</h2>
+      <button class="modal-close" data-modal-close aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="receipt-content"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary btn-sm" data-modal-close>Close</button>
+      <button class="btn btn-secondary btn-sm" onclick="printReceipt()">🖨️ Print</button>
+      <button class="btn btn-primary btn-sm" onclick="emailCurrentReceipt()">
+        ✉️ Email Receipt
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Email Reminder Modal -->
+<div class="modal-backdrop" id="email-remind-modal" role="dialog" aria-modal="true" aria-labelledby="email-remind-title">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <h2 class="modal-title" id="email-remind-title">✉️ Email Reminder</h2>
+      <button class="modal-close" data-modal-close aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex; align-items:center; gap:var(--space-3); margin-bottom:var(--space-4);">
+        <div class="user-avatar" id="email-member-avatar">—</div>
+        <div>
+          <div style="font-weight:700; color:var(--text-dark);" id="email-member-name">—</div>
+          <div style="font-size:var(--font-xs); color:var(--text-muted);" id="email-member-address">—</div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="email-subject">Subject</label>
+        <input type="text" id="email-subject" class="form-input" value="Fee Reminder — Fitness Club Tarsadi">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="email-body">Message</label>
+        <textarea id="email-body" class="form-textarea" style="min-height:120px;"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary btn-sm" data-modal-close>Cancel</button>
+      <button class="btn btn-primary btn-sm" id="email-send-btn">✉️ Send Email</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/db.js"></script>
+<script src="../js/data.js"></script>
+<script src="../js/main.js"></script>
+<script src="../js/admin.js"></script>
+<script>
+window.GymDB.ready.then(() => {
+  const params   = new URLSearchParams(window.location.search);
+  const memberId = params.get('id');
+  const members  = getMembers();
+  const member   = members.find(m => m.id === memberId);
+  const content  = document.getElementById('profile-content');
+
+  if (!member) {
+    content.innerHTML = `<div class="empty-state" style="min-height:50vh;">
+      <span class="empty-state-icon" aria-hidden="true">❌</span>
+      <h3>Member Not Found</h3>
+      <p>Member ID "${memberId}" does not exist.</p>
+      <a href="members.html" class="btn btn-primary">Back to Members</a>
+    </div>`;
+    return;
+  }
+
+  const payments = getPaymentsByMember(member.id);
+  const paidTotal = payments.filter(p => p.status === 'Paid').reduce((s, p) => s + p.amount, 0);
+  const pendingTotal = payments.filter(p => p.status !== 'Paid').reduce((s, p) => s + p.amount, 0);
+  const lastPay  = payments.filter(p => p.status === 'Paid').pop();
+  const days     = getDaysUntilExpiry(member.expiryDate);
+  const feeCls   = member.feeStatus === 'Paid' ? 'success' : member.feeStatus === 'Overdue' ? 'danger' : 'warning';
+  const statCls  = member.status === 'Active' ? 'success' : member.status === 'Expired' ? 'danger' : 'warning';
+
+  document.title = `${member.name} — Fitness Club Tarsadi Admin`;
+
+  content.innerHTML = `
+    <!-- Profile Header -->
+    <div class="profile-header">
+      <div class="profile-avatar-lg" aria-hidden="true">${escapeHtml(getInitials(member.name))}</div>
+      <div style="flex:1; min-width:0;">
+        <div class="profile-meta-name">${escapeHtml(member.name)}</div>
+        <div class="profile-meta-id">${escapeHtml(member.id)} · Joined ${formatDate(member.joinDate)}</div>
+        <div class="profile-tags">
+          <span class="badge badge-${statCls}">${escapeHtml(member.status)}</span>
+          <span class="badge badge-${feeCls}">${escapeHtml(member.feeStatus)}</span>
+          <span class="badge badge-neutral">${escapeHtml(member.membership)}</span>
+          ${days !== null && days >= 0 && days <= 30 ? `<span class="badge badge-warning">Expires in ${days}d</span>` : ''}
+        </div>
+      </div>
+      <div class="profile-actions">
+        <button class="btn btn-secondary btn-sm" onclick="openEmailReminder(${jsArg(member.id)})">✉️ Email Reminder</button>
+        <button class="btn btn-primary btn-sm"   onclick="openReceiptModal(${jsArg(member.id)})">🧾 View Receipt</button>
+      </div>
+    </div>
+
+    <!-- Stats Row -->
+    <div class="mini-stats-grid">
+      
+      <div class="mini-stat">
+        <div class="mini-stat-value" style="color:var(--success);">${formatCurrency(paidTotal)}</div>
+        <div class="mini-stat-label">Total Paid</div>
+      </div>
+    </div>
+
+    <!-- Profile Tabs -->
+    <div class="profile-tabs" role="tablist">
+      <button class="profile-tab active" role="tab" aria-selected="true"  onclick="switchTab(this,'tab-info')">Personal Info</button>
+      <button class="profile-tab"         role="tab" aria-selected="false" onclick="switchTab(this,'tab-payments')">Payment History</button>
+    </div>
+
+    <!-- Tab: Personal Info -->
+    <div class="profile-tab-content active" id="tab-info">
+      <div class="info-grid">
+        ${[
+          ['Full Name',      escapeHtml(member.name)],
+          ['Member ID',      escapeHtml(member.id)],
+          ['Phone',          escapeHtml(member.phone)],
+          ['Email',          escapeHtml(member.email || '—')],
+          ['Gender',         escapeHtml(member.gender || '—')],
+          ['Age',            escapeHtml(member.age ? member.age + ' years' : '—')],
+          ['Blood Group',    escapeHtml(member.bloodGroup || '—')],
+          ['Address',        escapeHtml(member.address || '—')],
+          ['Emergency Contact', escapeHtml(member.emergencyContact || '—')],
+          ['Membership Plan', escapeHtml(member.membership)],
+          ['Join Date',      formatDate(member.joinDate)],
+          ['Expiry Date',    formatDate(member.expiryDate) + (days !== null ? (days >= 0 ? ` (${days} days remaining)` : ' (Expired)') : '')],
+          ['Fee Status',     escapeHtml(member.feeStatus)],
+          ['Member Status',  escapeHtml(member.status)],
+        ].map(([label, value]) => `
+          <div class="info-item">
+            <div class="info-item-label">${label}</div>
+            <div class="info-item-value">${value}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <!-- Tab: Payments -->
+    <div class="profile-tab-content" id="tab-payments">
+      <div class="mini-stats-grid" style="margin-bottom: var(--space-5);">
+        <div class="mini-stat"><div class="mini-stat-value" style="color:var(--success);">${formatCurrency(paidTotal)}</div><div class="mini-stat-label">Total Paid</div></div>
+        <div class="mini-stat"><div class="mini-stat-value" style="color:var(--warning);">${formatCurrency(pendingTotal)}</div><div class="mini-stat-label">Pending</div></div>
+        <div class="mini-stat"><div class="mini-stat-value">${lastPay ? formatDate(lastPay.date) : '—'}</div><div class="mini-stat-label">Last Payment</div></div>
+        <div class="mini-stat"><div class="mini-stat-value">${formatDate(member.expiryDate)}</div><div class="mini-stat-label">Next Due</div></div>
+      </div>
+      <div class="data-table-wrapper">
+        <div class="data-table-header">
+          <div class="data-table-title">Payment History</div>
+        </div>
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Receipt #</th>
+                <th>Date</th>
+                <th>Amount</th>
+                <th>Method</th>
+                <th>Plan</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${payments.length === 0
+                ? `<tr><td colspan="7"><div class="empty-state"><span class="empty-state-icon" aria-hidden="true">💳</span><h3>No Payment Records</h3></div></td></tr>`
+                : payments.map(p => `
+                  <tr>
+                    <td style="font-family:monospace; font-size:var(--font-xs);">${p.id}</td>
+                    <td>${formatDate(p.date)}</td>
+                    <td style="font-weight:700; color:var(--text-primary);">${formatCurrency(p.amount)}</td>
+                    <td>${p.method || '—'}</td>
+                    <td>${p.plan}</td>
+                    <td><span class="badge badge-${p.status === 'Paid' ? 'success' : p.status === 'Overdue' ? 'danger' : 'warning'}">${p.status}</span></td>
+                    <td>
+                      ${p.status === 'Paid'
+                        ? `<button class="action-btn" onclick="openReceiptModal(${jsArg(member.id)}, ${jsArg(p.id)})" title="View Receipt" aria-label="View receipt ${escapeHtml(p.id)}">🧾</button>`
+                        : ``
+                      }
+                    </td>
+                  </tr>
+                `).join('')
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+
+  // Tab switching
+  window.switchTab = function(btn, tabId) {
+    document.querySelectorAll('.profile-tab').forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected','false'); });
+    document.querySelectorAll('.profile-tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active'); btn.setAttribute('aria-selected','true');
+    document.getElementById(tabId)?.classList.add('active');
+  };
+
+  // Email Reminder
+  
+  window.openCustomEmail = function(memberId) {
+    const m = getMemberById(memberId);
+    if (!m) return;
+    const avatarEl = document.getElementById('email-member-avatar');
+    const nameEl   = document.getElementById('email-member-name');
+    const addrEl   = document.getElementById('email-member-address');
+    const subjEl   = document.getElementById('email-subject');
+    const bodyEl   = document.getElementById('email-body');
+
+    if (avatarEl) avatarEl.textContent = getInitials(m.name);
+    if (nameEl)   nameEl.textContent   = m.name;
+    if (addrEl)   addrEl.textContent   = m.email || 'No email on file';
+    if (subjEl)   subjEl.value         = 'Notice from Fitness Club Tarsadi';
+    if (bodyEl)   bodyEl.value         = `Dear ${m.name},\n\n\n\nBest regards,\nFitness Club Tarsadi\n+91 99999 00000`;
+    openModal('email-remind-modal');
+  };
+
+  window.openEmailReminder = function(mId) {
+    const m = members.find(x => x.id === mId);
+    if (!m) return;
+    const p = getPayments().find(x => x.memberId === mId && (x.status === 'Pending' || x.status === 'Overdue'));
+    const msg = `Dear ${m.name},\n\nThis is a reminder that your gym membership fee of ${p ? formatCurrency(p.amount) : 'due amount'} is currently ${p?.status || 'Pending'}.\n\nDue Date: ${p ? formatDate(p.dueDate) : 'please check with front desk'}\nPlan: ${m.membership}\n\nKindly make your payment at your earliest convenience.\n\nThank you,\nFitness Club Tarsadi`;
+    const avatarEl = document.getElementById('email-member-avatar');
+    const nameEl   = document.getElementById('email-member-name');
+    const addrEl   = document.getElementById('email-member-address');
+    const bodyEl   = document.getElementById('email-body');
+    if (avatarEl) avatarEl.textContent = (m.name || '?').split(' ').map(w => w[0]).join('').substring(0, 2).toUpperCase();
+    if (nameEl)   nameEl.textContent   = m.name;
+    if (addrEl)   addrEl.textContent   = m.email || 'No email on file';
+    if (bodyEl)   bodyEl.value = msg;
+    document.getElementById('email-send-btn')?.addEventListener('click', function handler() {
+      const email   = m.email || '';
+      const subject = document.getElementById('email-subject')?.value || 'Fee Reminder';
+      const body    = document.getElementById('email-body')?.value || '';
+      if (!email) { showToast('No email address on file for this member.', 'warning', 'No Email'); return; }
+      this.removeEventListener('click', handler);
+      if (!window.EmailClient) { showToast('Email client not loaded.', 'danger', 'Error'); return; }
+      this.disabled = true; this.textContent = '⏳ Sending…';
+      window.EmailClient.send({ to: email, subject, text: body, html: '<p>'+body.replace(/\n/g,'<br>')+'</p>', reminderType: 'FEE_DUE' }).then(function(result) {
+        if (result && result.success) { closeModal('email-remind-modal'); showToast('Reminder sent to '+email, 'success', 'Email Sent'); }
+        else { showToast((result && result.errorMessage) || 'Email failed.', 'danger', 'Email Failed'); }
+      }).catch(function(err) { showToast('Network error: '+err.message, 'danger', 'Error'); });
+    }, { once: true });
+    openModal('email-remind-modal');
+  };
+
+  // Receipt
+  
+  window.recordMemberPayment = async function(mId) {
+    const mem = getMemberById(mId);
+    if (!mem) return;
+    const due = mem.pendingAmount > 0 ? mem.pendingAmount : (mem.feeAmount || 1500);
+    const entered = prompt(`Record payment for ${mem.name}.\nEnter amount in ₹ (Pending balance: ₹${due}):`, due);
+    if (!entered) return;
+    const amt = Number(entered);
+    if (isNaN(amt) || amt <= 0) {
+      showToast('Invalid payment amount.', 'danger', 'Error');
+      return;
+    }
+    try {
+      const res = await fetch('/api/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          memberId: mem.id,
+          amount: amt,
+          method: 'Cash',
+          reference: 'Profile direct settlement',
+          notes: 'Recorded via Member Profile'
+        })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast(data.message, 'success', 'Payment Saved');
+        if (window.GymDB) await window.GymDB.sync();
+        setTimeout(() => window.location.reload(), 600);
+      } else {
+        showToast(data.error || 'Payment failed', 'danger', 'Error');
+      }
+    } catch(err) {
+      showToast('Error recording payment: ' + err.message, 'danger', 'Error');
+    }
+  };
+
+  window.openReceiptModal = function(mId, receiptId) {
+    const m = members.find(x => x.id === mId);
+    const pays = getPayments().filter(x => x.memberId === mId && x.status === 'Paid');
+    const p = receiptId ? pays.find(x => x.id === receiptId) : pays[pays.length - 1];
+    if (!m || !p) { showToast('No paid receipt found.', 'warning'); return; }
+    const nextDue = m.expiryDate;
+    document.getElementById('receipt-content').innerHTML = `
+      <div class="receipt-preview" id="printable-receipt">
+        <div class="receipt-header">
+          <div class="receipt-gym-name">Fitness Club Tarsadi</div>
+          <div class="receipt-gym-sub">Fitness Club · Kosamba, Gujarat</div>
+        </div>
+        <div class="receipt-number">
+          <span class="receipt-number-label">Receipt Number</span>
+          <span class="receipt-number-value">${p.id}</span>
+        </div>
+        ${[
+          ['Member Name',      m.name],
+          ['Member ID',        m.id],
+          ['Membership Plan',  p.plan],
+          ['Payment Date',     formatDate(p.date)],
+          ['Payment Method',   p.method],
+          ['Reference',        p.reference || '—'],
+          ['Next Due Date',    formatDate(nextDue)],
+        ].map(([l, v]) => `
+          <div class="receipt-field">
+            <span class="receipt-field-label">${l}</span>
+            <span class="receipt-field-value">${v}</span>
+          </div>
+        `).join('')}
+        <div class="receipt-total">
+          <span class="receipt-total-label">Amount Paid</span>
+          <span class="receipt-total-value">${formatCurrency(p.amount)}</span>
+        </div>
+        <div class="receipt-footer-text">
+          Thank you for being a valued member of Fitness Club Tarsadi.
+        </div>
+      </div>
+    `;
+    openModal('receipt-modal');
+  };
+
+  
+  window.emailCurrentReceipt = async function() {
+    const params   = new URLSearchParams(window.location.search);
+    const memberId = params.get('id');
+    const members  = getMembers();
+    const m = members.find(x => x.id === memberId);
+    const pays = getPayments().filter(x => x.memberId === memberId && x.status === 'Paid');
+    const p = pays[pays.length - 1];
+
+    if (!m || !m.email) {
+      showToast('No email address on file for member.', 'warning', 'No Email');
+      return;
+    }
+    if (!window.EmailClient) {
+      showToast('Email client not loaded.', 'danger', 'Error');
+      return;
+    }
+
+    const btn = document.querySelector('#receipt-modal .btn-primary');
+    const originalText = btn ? btn.textContent : '✉️ Email Receipt';
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Sending Receipt...'; }
+
+    try {
+      const result = await window.EmailClient.send({
+        to: m.email,
+        template: 'PAYMENT_RECEIPT',
+        data: {
+          name: m.name,
+          memberId: m.id,
+          amount: formatCurrency(p.amount),
+          date: formatDate(p.date),
+          receiptId: p.id,
+          plan: p.plan,
+          membership: p.plan,
+          method: p.method || 'Cash'
+        },
+        memberId: m.id,
+        reminderType: 'PAYMENT_RECEIPT'
+      });
+
+      if (result && result.success) {
+        showToast('Receipt successfully sent to ' + m.email, 'success', 'Receipt Emailed');
+      } else {
+        const msg = (result && result.errorMessage) || (result && result.message) || 'Email failed.';
+        showToast(msg, 'danger', 'Email Failed');
+      }
+    } catch (err) {
+      showToast('Network error: ' + err.message, 'danger', 'Error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = originalText; }
+    }
+  };
+  window.printReceipt = function() {
+    window.print();
+  };
+});
+</script>
+<script src="../js/email-client.js"></script>
+<script src="../js/reminder-engine.js"></script>
+</body>
+</html>

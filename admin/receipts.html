@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Receipts | Fitness Club Tarsadi Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/admin.css">
+  <link rel="stylesheet" href="../css/responsive.css">
+  <style id="auth-shield">body { display: none !important; }</style>
+  <script>
+    if (window.location.protocol === 'file:') {
+      document.documentElement.innerHTML = '<body style="background:#0E100F;color:#EF4444;font-family:sans-serif;padding:40px;text-align:center;"><h2>Direct file:// protocol access is blocked for security.</h2><p style="color:#A1A1AA;">Please run the backend server and open <a href="http://localhost:5000/admin/login.html" style="color:#C8F536;">http://localhost:5000/admin/login.html</a></p></body>';
+      window.stop();
+    }
+  </script>
+</head>
+<body class="admin-body">
+
+<aside class="sidebar" id="sidebar" role="navigation" aria-label="Admin sidebar">
+  <div class="sidebar-header">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon">G</div>
+      <div>
+        <div class="sidebar-logo-text">FITNESS CLUB TARSADI</div>
+        <div class="sidebar-logo-sub">Admin Panel</div>
+      </div>
+    </div>
+    <button class="sidebar-close" id="sidebar-close" aria-label="Close sidebar">✕</button>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="sidebar-section-label">MAIN</div>
+    <a href="dashboard.html"  class="sidebar-item " id="nav-dashboard">Dashboard</a>
+
+    <div class="sidebar-section-label">MEMBERS</div>
+    <a href="members.html"    class="sidebar-item " id="nav-members">Members</a>
+    <a href="plans.html"      class="sidebar-item" id="nav-plans">Plans & Pricing</a>
+
+    <div class="sidebar-section-label">FINANCE</div>
+    <a href="fees.html"       class="sidebar-item " id="nav-fees">Fees & Pending</a>
+    <a href="payments.html"   class="sidebar-item " id="nav-payments">Payments</a>
+    <a href="receipts.html"   class="sidebar-item active" id="nav-receipts">Receipts</a>
+
+    <div class="sidebar-section-label">REPORTING</div>
+    <a href="reports.html"    class="sidebar-item " id="nav-reports">Monthly Reports</a>
+
+    <div class="sidebar-section-label">COMMUNICATION</div>
+    <a href="inquiries.html"  class="sidebar-item " id="nav-inquiries">Inquiries</a>
+
+    <div class="sidebar-section-label">SYSTEM</div>
+    <a href="settings.html"   class="sidebar-item " id="nav-settings">Settings</a>
+    <a href="../index.html"   class="sidebar-item" target="_blank">View Website</a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="admin-profile">
+      <div class="admin-avatar" aria-hidden="true">AD</div>
+      <div class="admin-profile-info">
+        <div class="admin-profile-name">Admin</div>
+        <div class="admin-profile-role">Super Admin</div>
+      </div>
+    </div>
+    <button class="sidebar-item" data-logout style="color: var(--danger);">
+      Logout
+    </button>
+  </div>
+</aside>
+<div class="sidebar-overlay" id="sidebar-overlay" aria-hidden="true"></div>
+
+<div class="admin-main">
+  <header class="admin-topbar" role="banner">
+    <div class="topbar-left">
+      <button class="topbar-menu-btn" id="topbar-menu-btn" aria-label="Open sidebar">☰</button>
+      <div><div class="topbar-title">Payment Receipts</div><div class="topbar-subtitle">View, print, export, and WhatsApp membership receipts</div></div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-secondary btn-sm" onclick="exportReceiptsCSV()">
+        📥 Export Receipts CSV
+      </button>
+    </div>
+  </header>
+
+  <main class="admin-content">
+    <!-- Receipt Summary Mini Stats -->
+    <div class="mini-stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-bottom: var(--space-6);">
+      <div class="mini-stat">
+        <div class="mini-stat-value" id="stat-total-receipts" style="color: var(--text-dark);">0</div>
+        <div class="mini-stat-label">Total Receipts Issued</div>
+      </div>
+      <div class="mini-stat">
+        <div class="mini-stat-value" id="stat-total-collected" style="color: var(--success);">₹0</div>
+        <div class="mini-stat-label">Total Paid Revenue</div>
+      </div>
+      <div class="mini-stat">
+        <div class="mini-stat-value" id="stat-upi-amount" style="color: var(--accent);">₹0</div>
+        <div class="mini-stat-label">UPI Transactions</div>
+      </div>
+      <div class="mini-stat">
+        <div class="mini-stat-value" id="stat-cash-amount" style="color: var(--text-dark);">₹0</div>
+        <div class="mini-stat-label">Cash Settlements</div>
+      </div>
+    </div>
+
+    <!-- Receipts Grid -->
+    <div class="data-table-wrapper">
+      <div class="data-table-header" style="flex-wrap: wrap; gap: var(--space-3);">
+        <div class="data-table-title">All Paid Receipts</div>
+        <div class="data-table-actions" style="display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap;">
+          <select id="receipt-method-filter" class="form-select form-select-sm" style="width: auto; padding: 6px 12px; font-size: 12px;" aria-label="Filter payment method">
+            <option value="all">All Payment Methods</option>
+            <option value="Cash">Cash</option>
+            <option value="UPI">UPI</option>
+            <option value="Card">Card</option>
+            <option value="Bank Transfer">Bank Transfer</option>
+          </select>
+
+          <div class="table-search" role="search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            <input type="search" id="receipt-search" placeholder="Search member, receipt #, txn…" aria-label="Search receipts">
+          </div>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>Receipt #</th>
+              <th>Member</th>
+              <th>Plan</th>
+              <th>Date</th>
+              <th>Amount</th>
+              <th>Method</th>
+              <th>Reference</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="receipts-tbody">
+            <tr><td colspan="8"><div class="empty-state"><span class="empty-state-icon">⏳</span><h3>Loading receipts…</h3></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-pagination" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-top: 1px solid var(--border-light);">
+        <div class="pagination-info" id="receipts-info" style="font-size: var(--font-xs); color: var(--text-muted);">Showing 0 receipts</div>
+        <div class="pagination-controls" id="receipts-pagination" role="navigation" aria-label="Pagination"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Receipt Preview Modal -->
+<div class="modal-backdrop" id="receipt-modal" role="dialog" aria-modal="true" aria-labelledby="receipt-modal-title">
+  <div class="modal modal-md">
+    <div class="modal-header"><h2 class="modal-title" id="receipt-modal-title">🧾 Official Payment Receipt</h2><button class="modal-close" data-modal-close aria-label="Close">✕</button></div>
+    <div class="modal-body"><div id="receipt-content"></div></div>
+    <div class="modal-footer" style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <button class="btn btn-secondary btn-sm" data-modal-close>Close</button>
+      <button class="btn btn-secondary btn-sm" id="wa-receipt-btn" style="background: #25D366; color: #ffffff; border-color: #25D366; display: none;">
+        💬 Send WhatsApp
+      </button>
+      <button class="btn btn-secondary btn-sm" id="print-receipt-btn">🖨️ Print Receipt</button>
+      <button class="btn btn-primary btn-sm" id="email-receipt-btn" onclick="emailCurrentReceipt()">✉️ Email Receipt</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/db.js"></script>
+<script src="../js/data.js"></script>
+<script src="../js/main.js"></script>
+<script src="../js/admin.js"></script>
+<script>
+let currentReceiptId = null;
+let currentReceiptPage = 1;
+const RECEIPT_PAGE_SIZE = 10;
+let filteredReceipts = [];
+let searchDebounceTimer = null;
+
+window.GymDB.ready.then(() => {
+  const params = new URLSearchParams(window.location.search);
+  const memberParam = params.get('member');
+
+  function updateReceiptStats() {
+    const paid = getPayments().filter(p => p.status === 'Paid');
+    const totalCount = paid.length;
+    const totalRevenue = paid.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+    const upiRevenue = paid.filter(p => p.method === 'UPI').reduce((s, p) => s + (Number(p.amount) || 0), 0);
+    const cashRevenue = paid.filter(p => p.method === 'Cash').reduce((s, p) => s + (Number(p.amount) || 0), 0);
+
+    const countEl = document.getElementById('stat-total-receipts');
+    const revEl   = document.getElementById('stat-total-collected');
+    const upiEl   = document.getElementById('stat-upi-amount');
+    const cashEl  = document.getElementById('stat-cash-amount');
+
+    if (countEl) countEl.textContent = totalCount.toLocaleString('en-IN');
+    if (revEl)   revEl.textContent   = formatCurrency(totalRevenue);
+    if (upiEl)   upiEl.textContent   = formatCurrency(upiRevenue);
+    if (cashEl)  cashEl.textContent  = formatCurrency(cashRevenue);
+  }
+
+  function filterReceipts() {
+    const q = (document.getElementById('receipt-search')?.value || '').trim().toLowerCase();
+    const methodFilter = document.getElementById('receipt-method-filter')?.value || 'all';
+
+    const allPaid = getPayments().filter(p => p.status === 'Paid');
+    filteredReceipts = allPaid.filter(p => {
+      const matchMember = !memberParam || p.memberId === memberParam;
+      const matchMethod = methodFilter === 'all' || p.method === methodFilter;
+      const matchQ = !q ||
+        ((p.memberName || '').toLowerCase().includes(q)) ||
+        ((p.id || '').toLowerCase().includes(q)) ||
+        ((p.memberId || '').toLowerCase().includes(q)) ||
+        ((p.plan || '').toLowerCase().includes(q)) ||
+        ((p.reference || '').toLowerCase().includes(q));
+
+      return matchMember && matchMethod && matchQ;
+    });
+
+    currentReceiptPage = 1;
+    renderReceiptsTable();
+  }
+
+  function renderReceiptsTable() {
+    const tbody = document.getElementById('receipts-tbody');
+    const infoEl = document.getElementById('receipts-info');
+    const pagEl  = document.getElementById('receipts-pagination');
+    if (!tbody) return;
+
+    const total = filteredReceipts.length;
+    if (total === 0) {
+      tbody.innerHTML = `<tr><td colspan="8"><div class="empty-state"><span class="empty-state-icon">🧾</span><h3>No Receipts Found</h3><p>No paid transactions match your filter criteria.</p></div></td></tr>`;
+      if (infoEl) infoEl.textContent = 'Showing 0 receipts';
+      if (pagEl) pagEl.innerHTML = '';
+      return;
+    }
+
+    const totalPages = Math.ceil(total / RECEIPT_PAGE_SIZE);
+    if (currentReceiptPage > totalPages) currentReceiptPage = totalPages;
+    if (currentReceiptPage < 1) currentReceiptPage = 1;
+
+    const startIdx = (currentReceiptPage - 1) * RECEIPT_PAGE_SIZE;
+    const endIdx = Math.min(startIdx + RECEIPT_PAGE_SIZE, total);
+    const pageItems = filteredReceipts.slice(startIdx, endIdx);
+
+    tbody.innerHTML = pageItems.map(p => {
+      const mName = p.memberName || 'Gym Member';
+      const mId = p.memberId || '—';
+      const pAmt = Number(p.amount) || 0;
+
+      return `
+        <tr>
+          <td style="font-family:monospace; font-size:var(--font-xs); font-weight:800; color:var(--text-dark);">${escapeHtml(p.id)}</td>
+          <td>
+            <div class="member-cell">
+              <div class="member-avatar" aria-hidden="true">${escapeHtml(getInitials(mName))}</div>
+              <div>
+                <div class="member-name" style="font-weight:700;">${escapeHtml(mName)}</div>
+                <div class="member-id" style="font-size:11px; color:var(--text-muted);">${escapeHtml(mId)}</div>
+              </div>
+            </div>
+          </td>
+          <td><span class="badge badge-neutral" style="font-size:11px;">${escapeHtml(p.plan || 'Standard')}</span></td>
+          <td style="font-size:var(--font-sm); white-space:nowrap;">${formatDate(p.date)}</td>
+          <td style="font-weight:800; font-family:monospace; color:var(--success); font-size:var(--font-sm);">${formatCurrency(pAmt)}</td>
+          <td><span class="badge ${p.method === 'UPI' ? 'badge-info' : 'badge-neutral'}">${escapeHtml(p.method || 'Cash')}</span></td>
+          <td style="font-size:var(--font-xs); color:var(--text-muted); font-family:monospace;">${escapeHtml(p.reference || '—')}</td>
+          <td>
+            <div class="table-actions" style="display:flex; gap:6px;">
+              <button class="action-btn" onclick="viewReceipt(${jsArg(p.id)})" title="View & Manage Receipt" aria-label="View receipt ${escapeHtml(p.id)}">👁</button>
+              <button class="action-btn" onclick="quickPrintReceipt(${jsArg(p.id)})" title="Quick Print" aria-label="Print receipt ${escapeHtml(p.id)}">🖨️</button>
+              <button class="action-btn" onclick="quickWhatsAppReceipt(${jsArg(p.id)})" title="Send WhatsApp Receipt" aria-label="WhatsApp ${escapeHtml(p.id)}" style="color:#16A34A;">💬</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    if (infoEl) infoEl.textContent = `Showing ${startIdx + 1}–${endIdx} of ${total} receipts`;
+
+    if (pagEl) {
+      if (totalPages <= 1) {
+        pagEl.innerHTML = '';
+      } else {
+        let pagesHtml = `<button class="page-btn" onclick="goToReceiptPage(${currentReceiptPage - 1})" ${currentReceiptPage === 1 ? 'disabled' : ''}>‹</button>`;
+        for (let i = 1; i <= totalPages; i++) {
+          if (i === 1 || i === totalPages || (i >= currentReceiptPage - 1 && i <= currentReceiptPage + 1)) {
+            pagesHtml += `<button class="page-btn ${i === currentReceiptPage ? 'active' : ''}" onclick="goToReceiptPage(${i})">${i}</button>`;
+          } else if (i === currentReceiptPage - 2 || i === currentReceiptPage + 2) {
+            pagesHtml += `<span style="padding:0 4px; color:var(--text-muted);">…</span>`;
+          }
+        }
+        pagesHtml += `<button class="page-btn" onclick="goToReceiptPage(${currentReceiptPage + 1})" ${currentReceiptPage === totalPages ? 'disabled' : ''}>›</button>`;
+        pagEl.innerHTML = pagesHtml;
+      }
+    }
+  }
+
+  window.goToReceiptPage = function(page) {
+    currentReceiptPage = page;
+    renderReceiptsTable();
+  };
+
+  // High performance debounced search input (150ms)
+  document.getElementById('receipt-search')?.addEventListener('input', function() {
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(filterReceipts, 150);
+  });
+
+  document.getElementById('receipt-method-filter')?.addEventListener('change', filterReceipts);
+  document.getElementById('print-receipt-btn')?.addEventListener('click', printReceipt);
+
+  updateReceiptStats();
+  filterReceipts();
+});
+
+// ── ROBUST RECEIPT RENDERER & ACTIONS ───────────────────────────────
+function viewReceipt(id) {
+  currentReceiptId = id;
+  const allPays = getPayments();
+  const p = allPays.find(x => x.id === id);
+  if (!p) {
+    showToast('Receipt record not found.', 'danger', 'Not Found');
+    return;
+  }
+
+  // Graceful member fallback (Never abort if member record is deleted or absent)
+  const m = getMemberById(p.memberId);
+  const memberName   = (m && m.name) || p.memberName || 'Gym Member';
+  const memberId     = (m && m.id) || p.memberId || '—';
+  const memberPhone  = (m && m.phone) || '—';
+  const memberExpiry = (m && m.expiryDate) ? formatDate(m.expiryDate) : 'Active';
+
+  document.getElementById('receipt-content').innerHTML = `
+    <div class="receipt-preview" id="printable-receipt">
+      <div class="receipt-header">
+        <div class="receipt-gym-name">FITNESS CLUB TARSADI</div>
+        <div class="receipt-gym-sub">Pgp Township, Kim - Kosamba Rd, Opp. Vaibhav Bungalows, Tarsadi, Kosamba, Gujarat 394120</div>
+        <div style="font-size:11px; color:#6B7280; margin-top:4px; font-weight:600;">Tel: +91 99999 00000 · Tax Invoice / Payment Voucher</div>
+      </div>
+      <div class="receipt-number">
+        <span class="receipt-number-label">Receipt Number</span>
+        <span class="receipt-number-value">${escapeHtml(p.id)}</span>
+      </div>
+      ${[
+        ['Member Name',      escapeHtml(memberName)],
+        ['Member ID',        escapeHtml(memberId)],
+        ['Contact Phone',    escapeHtml(memberPhone)],
+        ['Membership Plan',  escapeHtml(p.plan || 'Standard Package')],
+        ['Payment Date',     formatDate(p.date)],
+        ['Payment Method',   `<span class="badge ${p.method === 'UPI' ? 'badge-info' : 'badge-neutral'}">${escapeHtml(p.method || 'Cash')}</span>`],
+        ['Reference / Txn',  escapeHtml(p.reference || '—')],
+        ['Membership Expiry', escapeHtml(memberExpiry)],
+      ].map(([l, v]) => `<div class="receipt-field"><span class="receipt-field-label">${l}</span><span class="receipt-field-value">${v}</span></div>`).join('')}
+      <div class="receipt-total">
+        <span class="receipt-total-label">Amount Paid</span>
+        <span class="receipt-total-value">${formatCurrency(p.amount)}</span>
+      </div>
+      <div style="text-align:center; margin: 12px 0 6px 0;">
+        <span style="display:inline-block; border:1px solid #16A34A; color:#16A34A; background:#DCFCE7; font-size:11px; font-weight:800; padding:3px 12px; border-radius:4px; letter-spacing:1px; text-transform:uppercase;">✓ PAYMENT SETTLED</span>
+      </div>
+      <div class="receipt-footer-text">
+        Thank you for being a valued member of Fitness Club Tarsadi.<br>
+        This is an official system-generated receipt and proof of payment.
+      </div>
+    </div>
+  `;
+
+  // WhatsApp Button configuration
+  const waBtn = document.getElementById('wa-receipt-btn');
+  if (waBtn) {
+    const rawDigits = (memberPhone || '').replace(/\D/g, '');
+    if (rawDigits.length >= 10) {
+      const fullPhone = rawDigits.length === 10 ? '91' + rawDigits : rawDigits;
+      const waText = encodeURIComponent(
+        `*FITNESS CLUB TARSADI — PAYMENT RECEIPT*\n` +
+        `--------------------------------\n` +
+        `Receipt #: ${p.id}\n` +
+        `Member: ${memberName} (${memberId})\n` +
+        `Package: ${p.plan || 'Gym Membership'}\n` +
+        `Amount Paid: ₹${Number(p.amount).toLocaleString('en-IN')}\n` +
+        `Date: ${formatDate(p.date)}\n` +
+        `Payment Mode: ${p.method || 'Cash'}\n` +
+        `Validity: ${memberExpiry}\n` +
+        `--------------------------------\n` +
+        `Thank you for training with us!\n` +
+        `Fitness Club Tarsadi, Pgp Township, Tarsadi`
+      );
+      waBtn.style.display = 'inline-flex';
+      waBtn.onclick = () => window.open(`https://wa.me/${fullPhone}?text=${waText}`, '_blank');
+    } else {
+      waBtn.style.display = 'none';
+    }
+  }
+
+  openModal('receipt-modal');
+}
+
+function printReceipt() {
+  window.print();
+}
+
+function quickPrintReceipt(id) {
+  viewReceipt(id);
+  // Direct native print call (Zero popups, zero timeouts, zero browser blocking)
+  window.print();
+}
+
+function quickWhatsAppReceipt(id) {
+  const allPays = getPayments();
+  const p = allPays.find(x => x.id === id);
+  if (!p) return;
+  const m = getMemberById(p.memberId);
+  const memberName = (m && m.name) || p.memberName || 'Gym Member';
+  const memberId = (m && m.id) || p.memberId || '—';
+  const phone = (m && m.phone) || '';
+  const rawDigits = phone.replace(/\D/g, '');
+
+  if (rawDigits.length < 10) {
+    showToast('No valid phone number on file for this member.', 'warning', 'No Phone');
+    return;
+  }
+
+  const fullPhone = rawDigits.length === 10 ? '91' + rawDigits : rawDigits;
+  const waText = encodeURIComponent(
+    `*FITNESS CLUB TARSADI — PAYMENT RECEIPT*\n` +
+    `--------------------------------\n` +
+    `Receipt #: ${p.id}\n` +
+    `Member: ${memberName} (${memberId})\n` +
+    `Package: ${p.plan || 'Gym Membership'}\n` +
+    `Amount Paid: ₹${Number(p.amount).toLocaleString('en-IN')}\n` +
+    `Date: ${formatDate(p.date)}\n` +
+    `Payment Mode: ${p.method || 'Cash'}\n` +
+    `--------------------------------\n` +
+    `Thank you for training with us!\n` +
+    `Fitness Club Tarsadi, Pgp Township, Tarsadi`
+  );
+  window.open(`https://wa.me/${fullPhone}?text=${waText}`, '_blank');
+}
+
+async function emailCurrentReceipt() {
+  if (!currentReceiptId) {
+    showToast('No receipt selected.', 'warning', 'No Receipt');
+    return;
+  }
+  const p = getPayments().find(x => x.id === currentReceiptId);
+  const m = getMemberById(p?.memberId);
+  const email = (m && m.email) || '';
+
+  if (!email) {
+    showToast('No email address on file for member ' + (m ? m.name : 'Unknown') + '.', 'warning', 'No Email');
+    return;
+  }
+  if (!window.EmailClient) {
+    showToast('Email client not loaded.', 'danger', 'Error');
+    return;
+  }
+
+  const btn = document.getElementById('email-receipt-btn');
+  const originalText = btn ? btn.textContent : '✉️ Email Receipt';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Sending Receipt...'; }
+
+  try {
+    const result = await window.EmailClient.send({
+      to: email,
+      template: 'PAYMENT_RECEIPT',
+      data: {
+        name: (m && m.name) || p.memberName || 'Gym Member',
+        memberId: (m && m.id) || p.memberId || '—',
+        amount: formatCurrency(p.amount),
+        date: formatDate(p.date),
+        receiptId: p.id,
+        plan: p.plan,
+        membership: p.plan,
+        method: p.method || 'Cash'
+      },
+      memberId: (m && m.id) || p.memberId,
+      reminderType: 'PAYMENT_RECEIPT'
+    });
+
+    if (result && result.success) {
+      showToast('Receipt successfully sent to ' + email, 'success', 'Receipt Emailed');
+    } else {
+      const msg = (result && result.errorMessage) || (result && result.message) || 'Email failed. Please verify email settings.';
+      const code = (result && result.status) || '';
+      showToast(msg + (code ? ' (' + code + ')' : ''), 'danger', 'Email Failed');
+    }
+  } catch (err) {
+    showToast('Network error: ' + err.message, 'danger', 'Error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = originalText; }
+  }
+}
+
+function exportReceiptsCSV() {
+  const rows = filteredReceipts.map(p => [
+    p.id,
+    p.memberName || '—',
+    p.memberId || '—',
+    p.plan || '—',
+    p.amount,
+    formatDate(p.date),
+    p.method || '—',
+    p.reference || '—'
+  ]);
+  exportCSV(['Receipt #', 'Member Name', 'Member ID', 'Plan', 'Amount (INR)', 'Date', 'Method', 'Reference'], rows, 'gym-receipts.csv');
+}
+</script>
+<script src="../js/email-client.js"></script>
+<script src="../js/reminder-engine.js"></script>
+</body>
+</html>
