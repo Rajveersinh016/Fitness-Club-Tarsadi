@@ -9,6 +9,12 @@
       "includeFiles": "{admin/**,404.html}"
     }
   },
+  "crons": [
+    {
+      "path": "/api/internal/reminders/run",
+      "schedule": "0 3 * * *"
+    }
+  ],
   "redirects": [
     {
       "source": "/admin",

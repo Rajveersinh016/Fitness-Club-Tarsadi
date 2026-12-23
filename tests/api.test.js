@@ -615,6 +615,58 @@ module.exports = {
       }
     },
     {
+      name: 'reminder cron runs idempotently via Bearer token when enabled',
+      fn: async () => {
+        const prevEnabled = process.env.REMINDER_AUTOMATION_ENABLED;
+        const prevToken = process.env.REMINDER_CRON_TOKEN;
+        const cronToken = 'test-cron-token-at-least-32-characters-long-12345';
+        process.env.REMINDER_AUTOMATION_ENABLED = 'true';
+        process.env.REMINDER_CRON_TOKEN = cronToken;
+
+        try {
+          const db = getDatabaseService();
+          const today = finance.todayIST();
+          await db.create(WORKSHEETS.MEMBERS, {
+            name: 'Cron Expiring Member',
+            phone: '+91 98251 99901',
+            email: 'cron.expiring@example.com',
+            membership: 'Monthly Plan',
+            joinDate: today,
+            expiryDate: finance.addMonthsClamped(today, 0),
+            feeAmount: 1500,
+            paidAmount: 1500,
+            pendingAmount: 0,
+            feeStatus: 'Paid',
+            status: 'Active'
+          });
+
+          const bad = await request('GET', '/api/internal/reminders/run', {
+            headers: { Authorization: 'Bearer wrong-token' }
+          });
+          assert.strictEqual(bad.status, 404);
+
+          const first = await request('GET', '/api/internal/reminders/run', {
+            headers: { Authorization: `Bearer ${cronToken}` }
+          });
+          assert.strictEqual(first.status, 200, first.raw);
+          assert.strictEqual(first.body.success, true);
+          assert.ok(first.body.attempted >= 1, 'should process the expiring member');
+
+          const second = await request('GET', '/api/internal/reminders/run', {
+            headers: { Authorization: `Bearer ${cronToken}` }
+          });
+          assert.strictEqual(second.status, 200, second.raw);
+          assert.strictEqual(second.body.considered, 0, 'same-day re-run must not re-send');
+          assert.strictEqual(second.body.attempted, 0);
+        } finally {
+          if (prevEnabled === undefined) delete process.env.REMINDER_AUTOMATION_ENABLED;
+          else process.env.REMINDER_AUTOMATION_ENABLED = prevEnabled;
+          if (prevToken === undefined) delete process.env.REMINDER_CRON_TOKEN;
+          else process.env.REMINDER_CRON_TOKEN = prevToken;
+        }
+      }
+    },
+    {
       name: 'reminder rules select fees and expiries without a scheduler',
       fn: async () => {
         const { buildCandidates } = require('../server/routes/internal.routes');

@@ -42,15 +42,17 @@ const DEFAULT_RULES = {
   expired: true
 };
 
+function configuredCronToken() {
+  return String(process.env.REMINDER_CRON_TOKEN || process.env.CRON_SECRET || '').trim();
+}
+
 function automationEnabled() {
-  const token = process.env.REMINDER_CRON_TOKEN;
   return process.env.REMINDER_AUTOMATION_ENABLED === 'true'
-    && typeof token === 'string'
-    && token.trim().length >= 32;
+    && configuredCronToken().length >= 32;
 }
 
 function tokenMatches(provided) {
-  const expected = String(process.env.REMINDER_CRON_TOKEN || '');
+  const expected = configuredCronToken();
   if (!expected || typeof provided !== 'string' || provided.length === 0) return false;
   const a = Buffer.from(provided);
   const b = Buffer.from(expected);
@@ -154,7 +156,14 @@ async function handleReminderRun(req, res) {
 
     const rules = parseRules(settingsRows);
     const members = (memberRows || []).map(m => finance.memberView(m));
-    const claimed = new Set((reminderRows || []).map(r => String((r && r.campaignId) || '')));
+    const claimed = new Set();
+    for (const r of (reminderRows || [])) {
+      if (!r) continue;
+      if (r.campaignId) claimed.add(String(r.campaignId));
+      if (r.memberId && r.reminderType && r.targetDate) {
+        claimed.add(`${r.reminderType}-${r.memberId}-${String(r.targetDate).slice(0, 10)}`);
+      }
+    }
 
     const due = buildCandidates(members, rules, today)
       .filter(c => !claimed.has(`${c.template}-${c.member.id}-${today}`));
