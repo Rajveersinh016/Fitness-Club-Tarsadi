@@ -310,6 +310,19 @@
 <script src="../js/email-client.js"></script>
 <script>
 window.GymDB.ready.then(() => {
+  // Hydrate saved Gym Info and Reminder Thresholds from database
+  const savedSettings = window.GymDB.settings.get();
+  if (savedSettings.gymInfo) {
+    const gName = document.getElementById('set-gym-name');
+    const gAddr = document.getElementById('set-gym-address');
+    if (gName && savedSettings.gymInfo.name) gName.value = savedSettings.gymInfo.name;
+    if (gAddr && savedSettings.gymInfo.address) gAddr.value = savedSettings.gymInfo.address;
+  }
+  if (savedSettings.reminderThresholdDays !== undefined) {
+    const remInput = document.getElementById('set-reminder-days');
+    if (remInput) remInput.value = Number(savedSettings.reminderThresholdDays) || 7;
+  }
+
   document.getElementById('save-gym-info-btn')?.addEventListener('click', async function() {
     const gymName = document.getElementById('set-gym-name')?.value || 'Fitness Club Tarsadi';
     const gymAddr = document.getElementById('set-gym-address')?.value || '';
@@ -323,10 +336,19 @@ window.GymDB.ready.then(() => {
   });
 
   document.getElementById('save-thresholds-btn')?.addEventListener('click', async function() {
-    const remDays = document.getElementById('set-reminder-days')?.value || '7';
+    const remDays = Math.max(1, Math.min(60, Number(document.getElementById('set-reminder-days')?.value || 7) || 7));
     if (!window.GymDB) return;
     try {
-      await window.GymDB.settings.update({ reminderThresholdDays: Number(remDays) });
+      const expiringDays = Array.from(new Set([remDays, 7, 3, 1, 0])).sort((a, b) => b - a);
+      await window.GymDB.settings.update({
+        reminderThresholdDays: remDays,
+        reminderRules: {
+          feeDueDays: [7, 3, 0],
+          feeOverdue: true,
+          expiringDays,
+          expired: true
+        }
+      });
       showToast('Thresholds saved to server database.', 'success', 'Saved');
     } catch (err) {
       showToast('Thresholds were not saved: ' + err.message, 'danger', 'Save Failed');

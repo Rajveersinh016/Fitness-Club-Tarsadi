@@ -8,7 +8,7 @@
 const bcrypt = require('bcryptjs');
 const { getDatabaseService } = require('../services/database');
 const { WORKSHEETS } = require('../config/constants');
-const { createSession, destroySession, getCookieOptions, revokeUserSessions, clearUserStateCache } = require('../middleware/auth.middleware');
+const { createSession, destroySession, setAuthCookies, clearAuthCookies, revokeUserSessions, clearUserStateCache } = require('../middleware/auth.middleware');
 
 // In-memory account lockout tracker (username -> { attempts, lockedUntil, lastFailed }).
 // This is the fast path; the authoritative lock timestamp is persisted on the
@@ -191,7 +191,7 @@ const AuthController = {
       const token = createSession(user);
 
       // Set hardened HTTP-only cookie with environment-aware Secure flag
-      res.cookie('gym_session', token, getCookieOptions(req));
+      setAuthCookies(req, res, token);
 
       return res.json({
         success: true,
@@ -222,9 +222,7 @@ const AuthController = {
     if (req.sessionToken) {
       destroySession(req.sessionToken);
     }
-    const cookieOpts = getCookieOptions(req);
-    delete cookieOpts.maxAge;
-    res.clearCookie('gym_session', cookieOpts);
+    clearAuthCookies(req, res);
     return res.json({
       success: true,
       message: 'Logged out successfully.'
@@ -318,7 +316,7 @@ const AuthController = {
       revokeUserSessions(user.id, Date.now() - 1000);
 
       const token = createSession({ ...user, passwordHash: undefined, sessionVersion: nextVersion });
-      res.cookie('gym_session', token, getCookieOptions(req));
+      setAuthCookies(req, res, token);
 
       return res.json({
         success: true,

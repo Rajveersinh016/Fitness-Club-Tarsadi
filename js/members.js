@@ -43,8 +43,15 @@ document.addEventListener('DOMContentLoaded', async function() {
   }
 
   if (actionQ === 'add') {
-    setTimeout(() => openModal('add-member-modal'), 300);
+    setTimeout(() => {
+      initAddMemberDates();
+      openModal('add-member-modal');
+    }, 300);
   }
+
+  document.getElementById('add-member-btn')?.addEventListener('click', function() {
+    initAddMemberDates();
+  });
 
   // Event listeners for search & filters
   document.getElementById('member-search')?.addEventListener('input', debounce(function() {
@@ -100,20 +107,106 @@ document.addEventListener('DOMContentLoaded', async function() {
     }
   });
 
-  // Plan price hint listeners
+  // Plan price & end-date auto-calculation listeners
   document.getElementById('add-plan')?.addEventListener('change', function() {
     updatePlanHint(this.value, 'add-plan-price-hint');
+    syncAddEndDate();
   });
+  document.getElementById('add-join-date')?.addEventListener('change', function() {
+    syncAddEndDate();
+  });
+  document.getElementById('add-expiry-date')?.addEventListener('input', function() {
+    addExpiryManual = true;
+  });
+
   document.getElementById('edit-plan')?.addEventListener('change', function() {
     updatePlanHint(this.value, 'edit-plan-price-hint');
+    syncEditEndDate();
+  });
+  document.getElementById('edit-join-date')?.addEventListener('change', function() {
+    syncEditEndDate();
+  });
+  document.getElementById('edit-expiry-date')?.addEventListener('input', function() {
+    editExpiryManual = true;
+  });
+  document.getElementById('edit-recalc-expiry-btn')?.addEventListener('click', function() {
+    editExpiryManual = false;
+    syncEditEndDate(true);
   });
 
   // Initial Render & Stats
+  initAddMemberDates();
   renderTable();
   updateStats();
   refreshPaymentSelect();
   refreshPlanDropdowns();
 });
+
+let addExpiryManual = false;
+let editExpiryManual = false;
+
+function getPlanDurationMonths(val) {
+  const plans = getMemberships();
+  const p = plans.find(x => x.name === val || x.id === val);
+  if (p && Number(p.durationMonths) > 0) return Number(p.durationMonths);
+  const lower = String(val || '').toLowerCase();
+  if (lower.includes('annual') || lower.includes('year')) return 12;
+  if (lower.includes('half')) return 6;
+  if (lower.includes('quarter')) return 3;
+  return 1;
+}
+
+function computeEndDate(joinDateStr, planVal) {
+  if (!joinDateStr) return '';
+  const months = getPlanDurationMonths(planVal);
+  if (typeof addMonthsClamped === 'function') {
+    return addMonthsClamped(joinDateStr, months);
+  }
+  return '';
+}
+
+function initAddMemberDates() {
+  addExpiryManual = false;
+  const joinEl = document.getElementById('add-join-date');
+  if (joinEl && !joinEl.value) {
+    joinEl.value = typeof getTodayDate === 'function'
+      ? getTodayDate()
+      : new Date().toISOString().split('T')[0];
+  }
+  syncAddEndDate(true);
+}
+
+function syncAddEndDate(force = false) {
+  if (addExpiryManual && !force) return;
+  const joinVal = document.getElementById('add-join-date')?.value;
+  const planVal = document.getElementById('add-plan')?.value;
+  const expEl = document.getElementById('add-expiry-date');
+  const hintEl = document.getElementById('add-expiry-hint');
+  if (!expEl || !joinVal) return;
+
+  if (planVal) {
+    const end = computeEndDate(joinVal, planVal);
+    if (end) {
+      expEl.value = end;
+      const months = getPlanDurationMonths(planVal);
+      if (hintEl) hintEl.textContent = `Auto-calculated: ${months} month${months === 1 ? '' : 's'} from Join Date (editable)`;
+    }
+  } else {
+    const end = computeEndDate(joinVal, 'Monthly');
+    if (end && !expEl.value) expEl.value = end;
+    if (hintEl) hintEl.textContent = 'Select a plan to auto-calculate End Date (editable)';
+  }
+}
+
+function syncEditEndDate(force = false) {
+  if (editExpiryManual && !force) return;
+  const joinVal = document.getElementById('edit-join-date')?.value;
+  const planVal = document.getElementById('edit-plan')?.value;
+  const expEl = document.getElementById('edit-expiry-date');
+  if (!expEl || !joinVal || !planVal) return;
+  const end = computeEndDate(joinVal, planVal);
+  if (end) expEl.value = end;
+}
 
 function updatePlanHint(val, hintElId) {
   const hint = document.getElementById(hintElId);
@@ -188,11 +281,13 @@ function applyFilter(status, search) {
   const q = (search || '').toLowerCase().trim();
 
   filteredData = allMembers.filter(m => {
+    const days = getDaysUntilExpiry(m.expiryDate);
     const matchStatus     = status === 'all' || (m.status && m.status.toLowerCase() === status.toLowerCase()) ||
-                            (status === 'expiring' && getDaysUntilExpiry(m.expiryDate) <= 30 && getDaysUntilExpiry(m.expiryDate) >= 0) ||
-                            (status === 'pending'  && (m.feeStatus === 'Pending' || m.pendingAmount > 0)) ||
-                            (status === 'partial'  && m.feeStatus === 'Partial') ||
-                            (status === 'overdue'  && m.feeStatus === 'Overdue');
+                            (status === 'expiring7' && days !== null && days >= 0 && days <= 7) ||
+                            (status === 'expiring'  && days !== null && days >= 0 && days <= 30) ||
+                            (status === 'pending'   && (m.feeStatus === 'Pending' || m.pendingAmount > 0)) ||
+                            (status === 'partial'   && m.feeStatus === 'Partial') ||
+                            (status === 'overdue'   && m.feeStatus === 'Overdue');
     const matchMembership = membershipFilter === 'all' || m.membership === membershipFilter;
     const matchSearch     = !q || (m.name && m.name.toLowerCase().includes(q)) ||
                             (m.id && m.id.toLowerCase().includes(q)) ||
@@ -296,8 +391,10 @@ function renderPageRows(members) {
         <td style="font-size:var(--font-xs);">${formatDate(m.joinDate)}</td>
         <td style="font-size:var(--font-xs);">
           ${formatDate(m.expiryDate)}
-          ${days !== null && days <= 30 && days >= 0 ? `<br><span style="color:var(--warning); font-size:10px;">in ${days}d</span>` : ''}
-          ${days !== null && days < 0 ? `<br><span style="color:var(--danger); font-size:10px;">expired</span>` : ''}
+          ${days !== null && days === 0 ? `<br><span style="color:var(--danger); font-size:10px; font-weight:700;">Ends today</span>` : ''}
+          ${days !== null && days > 0 && days <= 7 ? `<br><span style="color:var(--warning); font-size:10px; font-weight:700;">Ends in ${days}d</span>` : ''}
+          ${days !== null && days > 7 && days <= 30 ? `<br><span style="color:var(--text-muted); font-size:10px;">in ${days}d</span>` : ''}
+          ${days !== null && days < 0 ? `<br><span style="color:var(--danger); font-size:10px; font-weight:700;">Expired ${Math.abs(days)}d ago</span>` : ''}
         </td>
         <td>
           <span class="badge badge-${feeCls}">${escapeHtml(m.feeStatus || 'Pending')}</span>
@@ -364,13 +461,20 @@ function openPaymentFor(memberId) {
 // ── CREATE MEMBER ───────────────────────────────────────────
 async function handleAddMember(e) {
   if (e && e.preventDefault) e.preventDefault();
-  const name  = document.getElementById('add-name')?.value.trim();
-  const phone = document.getElementById('add-phone')?.value.trim();
-  const planVal  = document.getElementById('add-plan')?.value;
-  const email = document.getElementById('add-email')?.value.trim();
+  const name       = document.getElementById('add-name')?.value.trim();
+  const phone      = document.getElementById('add-phone')?.value.trim();
+  const planVal    = document.getElementById('add-plan')?.value;
+  const email      = document.getElementById('add-email')?.value.trim();
+  const joinDate   = document.getElementById('add-join-date')?.value || (typeof getTodayDate === 'function' ? getTodayDate() : '');
+  const expiryDate = document.getElementById('add-expiry-date')?.value || '';
 
-  if (!name || !phone || !planVal) {
-    showToast('Please fill in all required fields (Name, Phone, Plan).', 'danger', 'Validation Error');
+  if (!name || !phone || !planVal || !joinDate) {
+    showToast('Please fill in all required fields (Name, Phone, Plan, Join Date).', 'danger', 'Validation Error');
+    return;
+  }
+
+  if (expiryDate && expiryDate < joinDate) {
+    showToast('Membership End Date cannot be earlier than Join Date.', 'danger', 'Invalid Dates');
     return;
   }
 
@@ -388,7 +492,17 @@ async function handleAddMember(e) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify({ name, phone, email, planId, membership: planName, feeAmount })
+      body: JSON.stringify({
+        name,
+        phone,
+        email,
+        planId,
+        membership: planName,
+        feeAmount,
+        joinDate,
+        expiryDate: expiryDate || undefined,
+        feeDueDate: joinDate
+      })
     });
     const data = await res.json();
 
@@ -397,11 +511,13 @@ async function handleAddMember(e) {
       allMembers = getMembers();
       closeModal('add-member-modal');
       document.getElementById('add-member-form')?.reset();
+      addExpiryManual = false;
+      initAddMemberDates();
       const hint = document.getElementById('add-plan-price-hint');
       if (hint) { hint.textContent = ''; hint.style.display = 'none'; }
       refreshPaymentSelect();
       applyFilter(getActiveFilter(), '');
-      showToast(`${data.member.name} registered successfully as ${data.member.id}.`, 'success', 'Member Added');
+      showToast(`${data.member.name} registered (${formatDate(data.member.joinDate)} → ${formatDate(data.member.expiryDate)}).`, 'success', 'Member Added');
     } else {
       showToast(data.error || 'Failed to register member.', 'danger', 'Registration Error');
     }
@@ -420,13 +536,17 @@ window.openEditMember = function(memberId) {
     return;
   }
 
-  const idEl = document.getElementById('edit-id');
-  const nameEl = document.getElementById('edit-name');
-  const phoneEl = document.getElementById('edit-phone');
-  const emailEl = document.getElementById('edit-email');
-  const planEl = document.getElementById('edit-plan');
-  const statusEl = document.getElementById('edit-status');
-  const notesEl = document.getElementById('edit-notes');
+  editExpiryManual = Boolean(member.expiryDate);
+
+  const idEl       = document.getElementById('edit-id');
+  const nameEl     = document.getElementById('edit-name');
+  const phoneEl    = document.getElementById('edit-phone');
+  const emailEl    = document.getElementById('edit-email');
+  const planEl     = document.getElementById('edit-plan');
+  const joinEl     = document.getElementById('edit-join-date');
+  const expiryEl   = document.getElementById('edit-expiry-date');
+  const statusEl   = document.getElementById('edit-status');
+  const notesEl    = document.getElementById('edit-notes');
 
   if (idEl) idEl.value = member.id;
   if (nameEl) nameEl.value = member.name || '';
@@ -436,6 +556,8 @@ window.openEditMember = function(memberId) {
     planEl.value = member.membership || 'Monthly Plan';
     updatePlanHint(planEl.value, 'edit-plan-price-hint');
   }
+  if (joinEl) joinEl.value = member.joinDate ? String(member.joinDate).slice(0, 10) : '';
+  if (expiryEl) expiryEl.value = member.expiryDate ? String(member.expiryDate).slice(0, 10) : '';
   if (statusEl) statusEl.value = member.status || 'Active';
   if (notesEl) notesEl.value = member.notes || '';
 
@@ -444,16 +566,23 @@ window.openEditMember = function(memberId) {
 
 async function handleEditMember(e) {
   if (e && e.preventDefault) e.preventDefault();
-  const id     = document.getElementById('edit-id')?.value;
-  const name   = document.getElementById('edit-name')?.value.trim();
-  const phone  = document.getElementById('edit-phone')?.value.trim();
-  const email  = document.getElementById('edit-email')?.value.trim();
-  const planVal = document.getElementById('edit-plan')?.value;
-  const status = document.getElementById('edit-status')?.value;
-  const notes  = document.getElementById('edit-notes')?.value.trim();
+  const id         = document.getElementById('edit-id')?.value;
+  const name       = document.getElementById('edit-name')?.value.trim();
+  const phone      = document.getElementById('edit-phone')?.value.trim();
+  const email      = document.getElementById('edit-email')?.value.trim();
+  const planVal    = document.getElementById('edit-plan')?.value;
+  const joinDate   = document.getElementById('edit-join-date')?.value;
+  const expiryDate = document.getElementById('edit-expiry-date')?.value;
+  const status     = document.getElementById('edit-status')?.value;
+  const notes      = document.getElementById('edit-notes')?.value.trim();
 
   if (!id || !name || !phone) {
     showToast('Please fill in required fields (Name and Phone).', 'danger', 'Validation Error');
+    return;
+  }
+
+  if (joinDate && expiryDate && expiryDate < joinDate) {
+    showToast('Membership End Date cannot be earlier than Join Date.', 'danger', 'Invalid Dates');
     return;
   }
 
@@ -476,6 +605,8 @@ async function handleEditMember(e) {
         email,
         planId,
         membership: planName,
+        joinDate: joinDate || undefined,
+        expiryDate: expiryDate || undefined,
         status,
         notes
       })
@@ -526,32 +657,91 @@ window.deleteMember = async function(id) {
 };
 
 // ── EMAIL REMINDERS ─────────────────────────────────────────
+function buildReminderDraft(member, type) {
+  const amount  = member.pendingAmount > 0 ? formatCurrency(member.pendingAmount) : formatCurrency(member.feeAmount);
+  const due     = member.feeDueDate ? formatDate(member.feeDueDate) : 'Check with front desk';
+  const joined  = member.joinDate ? formatDate(member.joinDate) : '—';
+  const endDate = member.expiryDate ? formatDate(member.expiryDate) : '—';
+  const days    = getDaysUntilExpiry(member.expiryDate);
+
+  if (type === 'MEMBERSHIP_EXPIRED') {
+    return {
+      subject: `Membership Expired (${endDate}) — Renew at Fitness Club Tarsadi`,
+      body: `Dear ${member.name},\n\nYour ${member.membership || 'Gym Membership'} (Joined: ${joined}) expired on ${endDate}.\n\nPlease visit the front desk to renew your membership and continue your training.\n\nThank you,\nFitness Club Tarsadi`
+    };
+  }
+  if (type === 'MEMBERSHIP_EXPIRY') {
+    const timingText = days === 0
+      ? `ends today (${endDate})`
+      : (days !== null && days > 0 ? `is ending in ${days} day(s) on ${endDate}` : `is ending on ${endDate}`);
+    return {
+      subject: `Membership Ending Soon (${endDate}) — Fitness Club Tarsadi`,
+      body: `Dear ${member.name},\n\nThis is a reminder that your ${member.membership || 'Gym Membership'} (Joined: ${joined}) ${timingText}.\n\nRenew at the front desk before your end date to continue without interruption.\n\nThank you,\nFitness Club Tarsadi`
+    };
+  }
+  if (type === 'FEE_DUE') {
+    return {
+      subject: 'Fee Reminder — Fitness Club Tarsadi',
+      body: `Dear ${member.name},\n\nThis is a reminder that your gym membership fee of ${amount} is currently ${member.feeStatus || 'Pending'}.\n\nPlan: ${member.membership}\nJoin Date: ${joined}\nEnd Date: ${endDate}\nFee Due Date: ${due}\n\nKindly make your payment at your earliest convenience.\n\nThank you,\nFitness Club Tarsadi`
+    };
+  }
+  return {
+    subject: 'Notice — Fitness Club Tarsadi',
+    body: `Dear ${member.name},\n\nPlan: ${member.membership}\nJoin Date: ${joined}\nMembership End Date: ${endDate}\n\nThank you,\nFitness Club Tarsadi`
+  };
+}
+
+let _activeReminderMember = null;
+
 window.openEmailReminder = function(memberId) {
   const members  = getMembers();
   const member   = members.find(m => m.id === memberId);
   if (!member) return;
 
-  const amount   = member.pendingAmount > 0 ? formatCurrency(member.pendingAmount) : formatCurrency(member.feeAmount);
-  const due      = member.feeDueDate ? formatDate(member.feeDueDate) : 'Check with front desk';
-  const message  = `Dear ${member.name},\n\nThis is a reminder that your gym membership fee of ${amount} is currently ${member.feeStatus || 'Pending'}.\n\nDue Date: ${due}\nPlan: ${member.membership}\n\nKindly make your payment at your earliest convenience.\n\nThank you,\nFitness Club Tarsadi`;
+  _activeReminderMember = member;
+  const days = getDaysUntilExpiry(member.expiryDate);
+  const threshold = Number((window.GymDB && GymDB.settings.get().reminderThresholdDays) || 7) || 7;
+  let defaultType = 'FEE_DUE';
+  if (days !== null && days < 0) defaultType = 'MEMBERSHIP_EXPIRED';
+  else if (days !== null && days <= threshold) defaultType = 'MEMBERSHIP_EXPIRY';
+  else if (Number(member.pendingAmount) <= 0 && member.feeStatus === 'Paid') defaultType = 'MEMBERSHIP_EXPIRY';
 
+  const draft = buildReminderDraft(member, defaultType);
+
+  const idEl     = document.getElementById('email-member-id');
   const avatarEl = document.getElementById('email-member-avatar');
   const nameEl   = document.getElementById('email-member-name');
   const addrEl   = document.getElementById('email-member-address');
+  const typeEl   = document.getElementById('email-reminder-type');
+  const subjEl   = document.getElementById('email-subject');
   const bodyEl   = document.getElementById('email-body');
 
+  if (idEl)     idEl.value = member.id;
   if (avatarEl) avatarEl.textContent = getInitials(member.name);
   if (nameEl)   nameEl.textContent   = member.name;
   if (addrEl)   addrEl.textContent   = member.email || 'No email on file';
-  if (bodyEl)   bodyEl.value = message;
+  if (typeEl)   typeEl.value         = defaultType;
+  if (subjEl)   subjEl.value         = draft.subject;
+  if (bodyEl)   bodyEl.value         = draft.body;
 
   openModal('email-remind-modal');
 };
 
+document.getElementById('email-reminder-type')?.addEventListener('change', function() {
+  if (!_activeReminderMember) return;
+  const draft = buildReminderDraft(_activeReminderMember, this.value);
+  const subjEl = document.getElementById('email-subject');
+  const bodyEl = document.getElementById('email-body');
+  if (subjEl) subjEl.value = draft.subject;
+  if (bodyEl) bodyEl.value = draft.body;
+});
+
 document.getElementById('email-send-btn')?.addEventListener('click', async function() {
-  const email   = document.getElementById('email-member-address')?.textContent;
-  const subject = document.getElementById('email-subject')?.value || 'Fee Reminder — Fitness Club Tarsadi';
-  const body    = document.getElementById('email-body')?.value || '';
+  const memberId     = document.getElementById('email-member-id')?.value || (_activeReminderMember && _activeReminderMember.id);
+  const email        = document.getElementById('email-member-address')?.textContent;
+  const reminderType = document.getElementById('email-reminder-type')?.value || 'FEE_DUE';
+  const subject      = document.getElementById('email-subject')?.value || 'Membership Reminder — Fitness Club Tarsadi';
+  const body         = document.getElementById('email-body')?.value || '';
 
   if (!email || email === 'No email on file') {
     showToast('No email address on file for this member.', 'warning', 'No Email');
@@ -562,6 +752,7 @@ document.getElementById('email-send-btn')?.addEventListener('click', async funct
   this.textContent = '⏳ Sending…';
 
   try {
+    const member = _activeReminderMember || (memberId ? getMemberById(memberId) : null);
     const res = await fetch('/api/email/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -570,14 +761,21 @@ document.getElementById('email-send-btn')?.addEventListener('click', async funct
         to: email,
         subject,
         text: body,
-        html: '<p>' + body.replace(/\n/g, '<br>') + '</p>',
-        reminderType: 'FEE_DUE'
+        html: '<p>' + escapeHtml(body).replace(/\n/g, '<br>') + '</p>',
+        memberId: member ? member.id : undefined,
+        reminderType,
+        data: member ? {
+          date: (reminderType === 'MEMBERSHIP_EXPIRY' || reminderType === 'MEMBERSHIP_EXPIRED')
+            ? member.expiryDate
+            : member.feeDueDate
+        } : undefined
       })
     });
     const result = await res.json();
     if (res.ok && result.success) {
+      if (window.GymDB) await window.GymDB.sync();
       closeModal('email-remind-modal');
-      showToast('Fee reminder sent to ' + email, 'success', 'Email Sent');
+      showToast('Reminder sent to ' + email, 'success', 'Email Sent');
     } else {
       showToast(result.errorMessage || result.error || 'Email dispatch failed.', 'danger', 'Email Failed');
     }

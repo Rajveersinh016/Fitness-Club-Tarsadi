@@ -219,6 +219,45 @@ module.exports = {
       }
     },
     {
+      name: 'direct URL tampering under /admin always redirects to login without a session',
+      fn: async () => {
+        for (const p of ['/admin', '/admin/', '/admin/DASHBOARD.HTML', '/admin/members.html', '/admin/settings.html', '/admin/unknown-page.html']) {
+          const res = await request('GET', p);
+          assert.strictEqual(res.status, 302, `${p} must redirect (got ${res.status})`);
+          assert.strictEqual(res.headers.location, '/admin/login.html');
+        }
+      }
+    },
+    {
+      name: 'visiting the public site or login page invalidates an active admin session',
+      fn: async () => {
+        const loginA = await request('POST', '/api/auth/login', {
+          body: { username: 'ops-admin', password: OPS_PASSWORD }
+        });
+        assert.strictEqual(loginA.status, 200, loginA.raw);
+        const cookieA = `gym_session=${loginA.body.token}`;
+
+        // Visiting public site clears/revokes the session
+        const pub = await request('GET', '/index.html', { cookie: cookieA });
+        assert.strictEqual(pub.status, 200);
+        const afterPubPage = await request('GET', '/admin/members.html', { cookie: cookieA });
+        assert.strictEqual(afterPubPage.status, 302, 'returning to /admin/members.html must redirect to login');
+        const afterPubApi = await request('GET', '/api/members', { cookie: cookieA });
+        assert.strictEqual(afterPubApi.status, 401, 'old token must be rejected after visiting public page');
+
+        // Visiting /admin/login.html also revokes any session passed to it
+        const loginB = await request('POST', '/api/auth/login', {
+          body: { username: 'ops-admin', password: OPS_PASSWORD }
+        });
+        assert.strictEqual(loginB.status, 200, loginB.raw);
+        const cookieB = `gym_session=${loginB.body.token}`;
+        const loginPage = await request('GET', '/admin/login.html', { cookie: cookieB });
+        assert.strictEqual(loginPage.status, 200);
+        const afterLoginPage = await request('GET', '/admin/dashboard.html', { cookie: cookieB });
+        assert.strictEqual(afterLoginPage.status, 302, 'visiting login page must revoke prior session');
+      }
+    },
+    {
       name: 'public page and API carry hardening headers',
       fn: async () => {
         const res = await request('GET', '/');
@@ -822,6 +861,50 @@ module.exports = {
         // Public scripts must still be delivered.
         const script = await request('GET', '/js/db.js');
         assert.strictEqual(script.status, 200, '/js/db.js must stay public');
+      }
+    },
+    {
+      name: 'per-member joinDate and expiryDate track individually (1st vs 15th) and update cleanly',
+      fn: async () => {
+        const m1 = await request('POST', '/api/members', {
+          cookie,
+          body: { name: 'Join First Member', phone: '+91 98251 11101', planId: 'monthly', feeAmount: 1500, joinDate: '2026-10-01' }
+        });
+        assert.strictEqual(m1.status, 201, m1.raw);
+        assert.strictEqual(m1.body.member.joinDate, '2026-10-01');
+        assert.strictEqual(m1.body.member.expiryDate, '2026-11-01');
+
+        const m15 = await request('POST', '/api/members', {
+          cookie,
+          body: { name: 'Join Fifteenth Member', phone: '+91 98251 11115', planId: 'monthly', feeAmount: 1500, joinDate: '2026-10-15' }
+        });
+        assert.strictEqual(m15.status, 201, m15.raw);
+        assert.strictEqual(m15.body.member.joinDate, '2026-10-15');
+        assert.strictEqual(m15.body.member.expiryDate, '2026-11-15');
+
+        const upd = await request('PUT', `/api/members/${m15.body.member.id}`, {
+          cookie,
+          body: { joinDate: '2026-10-16', expiryDate: '2026-11-16' }
+        });
+        assert.strictEqual(upd.status, 200, upd.raw);
+        assert.strictEqual(upd.body.member.joinDate, '2026-10-16');
+        assert.strictEqual(upd.body.member.expiryDate, '2026-11-16');
+      }
+    },
+    {
+      name: 'ReminderEngine selects end-date reminders based on each member expiryDate',
+      fn: async () => {
+        const ReminderEngine = require('../js/reminder-engine');
+        const list = [
+          { id: 'GYM-900001', name: 'Join 1st', email: 'm1@example.com', joinDate: '2026-10-01', expiryDate: '2026-11-01' },
+          { id: 'GYM-900002', name: 'Join 15th', email: 'm15@example.com', joinDate: '2026-10-15', expiryDate: '2026-11-15' },
+          { id: 'GYM-900003', name: 'Already Expired', email: 'exp@example.com', joinDate: '2026-09-15', expiryDate: '2026-10-15' }
+        ];
+        const res = ReminderEngine.calculateEligibleExpiryReminders(list, 7, true, '2026-10-28');
+        const expSoonIds = res.expiringList.map(m => m.id);
+        const expiredIds = res.expiredList.map(m => m.id);
+        assert.deepStrictEqual(expSoonIds, ['GYM-900001'], 'only the 1st-joiner expires within 7d of Oct 28');
+        assert.deepStrictEqual(expiredIds, ['GYM-900003'], 'expired member is flagged separately');
       }
     },
     {

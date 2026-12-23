@@ -12,12 +12,31 @@ window.addEventListener('pageshow', function(event) {
   }
 });
 
+// Start auth verification immediately (in parallel with DOM parsing & GymDB.init)
+const _isAdminLoginPage = typeof window !== 'undefined' && window.location && window.location.pathname.endsWith('login.html');
+const _earlyAuthPromise = (!_isAdminLoginPage && typeof checkAuthSession === 'function')
+  ? checkAuthSession()
+  : null;
+
+function applyAdminUserProfile(user) {
+  if (!user) return;
+  document.querySelectorAll('.admin-profile-name').forEach(el => {
+    el.textContent = user.fullName || user.username;
+  });
+  document.querySelectorAll('.admin-profile-role').forEach(el => {
+    el.textContent = user.role || 'Staff';
+  });
+  document.querySelectorAll('.admin-avatar').forEach(el => {
+    el.textContent = getInitials(user.fullName || user.username);
+  });
+}
+
 document.addEventListener('DOMContentLoaded', async function() {
   const isLoginPage = window.location.pathname.endsWith('login.html');
 
-  // Verify backend authentication
+  // Verify backend authentication before revealing any admin content
   if (!isLoginPage) {
-    const user = await checkAuthSession();
+    const user = await (_earlyAuthPromise || checkAuthSession());
     if (!user) {
       document.documentElement.innerHTML = '';
       sessionStorage.clear();
@@ -28,17 +47,7 @@ document.addEventListener('DOMContentLoaded', async function() {
     // Authenticated: reveal page by removing head shield
     const shield = document.getElementById('auth-shield');
     if (shield) shield.remove();
-
-    // Populate user profile info in sidebar
-    document.querySelectorAll('.admin-profile-name').forEach(el => {
-      el.textContent = user.fullName || user.username;
-    });
-    document.querySelectorAll('.admin-profile-role').forEach(el => {
-      el.textContent = user.role || 'Staff';
-    });
-    document.querySelectorAll('.admin-avatar').forEach(el => {
-      el.textContent = getInitials(user.fullName || user.username);
-    });
+    applyAdminUserProfile(user);
   }
 
   // Active sidebar link — highlight current page

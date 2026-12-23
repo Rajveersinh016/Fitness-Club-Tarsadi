@@ -381,14 +381,14 @@
       if (expiring.length > 0) {
         container.innerHTML = expiring.map(m => {
           const days = getDaysUntilExpiry(m.expiryDate);
-          const tag = days === 0 ? 'Expires today' : (days === 1 ? 'Expires tomorrow' : `Expires in ${days}d`);
+          const tag = days === 0 ? 'Ends today' : (days === 1 ? 'Ends tomorrow' : `Ends in ${days}d`);
           return `
             <div class="expiring-item">
               <div style="display:flex; align-items:center; gap:10px;">
-                <div class="user-avatar">${getInitials(m.name || 'Member')}</div>
+                <div class="user-avatar">${escapeHtml(getInitials(m.name || 'Member'))}</div>
                 <div>
-                  <div class="user-name">${m.name || '—'}</div>
-                  <div class="user-due">${m.membership || 'Standard Plan'}</div>
+                  <div class="user-name">${escapeHtml(m.name || '—')}</div>
+                  <div class="user-due">${escapeHtml(m.membership || 'Standard Plan')} · Joined ${formatDate(m.joinDate)} · Ends ${formatDate(m.expiryDate)}</div>
                 </div>
               </div>
               <div class="expiring-tag">${tag}</div>

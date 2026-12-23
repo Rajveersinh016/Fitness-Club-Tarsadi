@@ -107,11 +107,11 @@
 <script src="../js/main.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async function() {
-  // Check if session is already active
-  const currentUser = await checkAuthSession();
-  if (currentUser) {
-    window.location.href = 'dashboard.html';
-    return;
+  // Always require explicit ID and password on the login page (no silent auto-login)
+  sessionStorage.removeItem('gym_admin_user');
+  if (document.cookie.includes('gym_logged_in=')) {
+    document.cookie = 'gym_logged_in=; Max-Age=0; path=/';
+    fetch('/api/auth/logout', { method: 'POST', credentials: 'include', keepalive: true }).catch(() => {});
   }
 
   const form       = document.getElementById('login-form');

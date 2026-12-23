@@ -128,13 +128,33 @@ function formatCurrency(amount) {
   return '₹' + Number(amount).toLocaleString('en-IN');
 }
 
+function addMonthsClamped(dateString, months) {
+  const base = String(dateString || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}/.test(base)) return '';
+  const [y, m, d] = base.slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return '';
+  const totalMonths = (y * 12) + (m - 1) + Number(months || 0);
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonth = (totalMonths % 12) + 1;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+  const day = Math.min(d, lastDay);
+  return `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
 function getDaysUntilExpiry(dateStr) {
   if (!dateStr) return null;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const expiry = new Date(dateStr);
-  expiry.setHours(0, 0, 0, 0);
-  return Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
+  const raw = String(dateStr).trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const parsed = new Date(dateStr);
+    if (isNaN(parsed.getTime())) return null;
+    const fallback = parsed.toISOString().split('T')[0];
+    return getDaysUntilExpiry(fallback);
+  }
+  const todayStr = getTodayDate();
+  const a = Date.parse(`${todayStr}T00:00:00Z`);
+  const b = Date.parse(`${raw}T00:00:00Z`);
+  if (Number.isNaN(a) || Number.isNaN(b)) return null;
+  return Math.round((b - a) / 86400000);
 }
 
 function getInitials(name) {
@@ -315,23 +335,32 @@ function isAuthenticated() {
   return Boolean(getCurrentUser());
 }
 
+let _authCheckPromise = null;
 async function checkAuthSession() {
-  try {
-    const res = await fetch('/api/auth/me', {
-      credentials: 'include',
-      cache: 'no-store',
-      headers: { 'Accept': 'application/json' }
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (data && data.authenticated && data.user) {
-        sessionStorage.setItem('gym_admin_user', JSON.stringify(data.user));
-        return data.user;
+  if (_authCheckPromise) return _authCheckPromise;
+  _authCheckPromise = (async () => {
+    try {
+      const res = await fetch('/api/auth/me', {
+        credentials: 'include',
+        cache: 'no-store',
+        headers: { 'Accept': 'application/json' }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.authenticated && data.user) {
+          sessionStorage.setItem('gym_admin_user', JSON.stringify(data.user));
+          return data.user;
+        }
       }
-    }
-  } catch (_) {}
-  sessionStorage.removeItem('gym_admin_user');
-  return null;
+    } catch (_) {}
+    sessionStorage.removeItem('gym_admin_user');
+    return null;
+  })();
+  try {
+    return await _authCheckPromise;
+  } finally {
+    _authCheckPromise = null;
+  }
 }
 
 async function logout() {
@@ -359,6 +388,8 @@ if (typeof window !== 'undefined') {
   window.getPendingFees = getPendingFees;
   window.getDashboardStats = getDashboardStats;
   window.getRevenueData = getRevenueData;
+  window.getTodayDate = getTodayDate;
+  window.addMonthsClamped = addMonthsClamped;
   window.formatDate = formatDate;
   window.formatCurrency = formatCurrency;
   window.getDaysUntilExpiry = getDaysUntilExpiry;

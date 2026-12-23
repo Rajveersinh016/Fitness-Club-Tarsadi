@@ -92,6 +92,60 @@
     },
 
     /**
+     * Calculate members eligible for membership end-date reminders (expiring soon or expired).
+     * Each member is evaluated against their own expiryDate (e.g. 1st vs 15th).
+     */
+    calculateEligibleExpiryReminders(targetMembers = null, thresholdDays = 7, includeExpired = true, targetDate = null) {
+      const db = getGymDB();
+      const allMembers = targetMembers || (db ? db.members.getAll() : []);
+      const d = targetDate || todayIST();
+      const todayMs = Date.parse(`${d}T00:00:00Z`);
+      const maxDays = Math.max(0, Number(thresholdDays) || 7);
+
+      const expiringList = [];
+      const expiredList = [];
+      const missingEmailList = [];
+      const alreadySentList = [];
+
+      allMembers.forEach(m => {
+        if (!m || !m.expiryDate) return;
+        const expStr = String(m.expiryDate).trim().slice(0, 10);
+        const expMs = Date.parse(`${expStr}T00:00:00Z`);
+        if (Number.isNaN(expMs)) return;
+
+        const daysLeft = Math.round((expMs - todayMs) / 86400000);
+        const isExpiringSoon = daysLeft >= 0 && daysLeft <= maxDays;
+        const isExpired = includeExpired && daysLeft < 0;
+        if (!isExpiringSoon && !isExpired) return;
+
+        const reminderType = daysLeft < 0 ? 'MEMBERSHIP_EXPIRED' : 'MEMBERSHIP_EXPIRY';
+        const email = (m.email || '').trim();
+        if (!email || !isValidEmail(email)) {
+          missingEmailList.push({ member: m, daysLeft, reminderType });
+          return;
+        }
+
+        const isDup = db && db.reminders && db.reminders.isDuplicate(m.id, reminderType, d, 'email');
+        if (isDup) {
+          alreadySentList.push({ member: m, daysLeft, reminderType });
+          return;
+        }
+
+        if (daysLeft < 0) expiredList.push(m);
+        else expiringList.push(m);
+      });
+
+      return {
+        thresholdDays: maxDays,
+        expiringList,
+        expiredList,
+        eligibleList: [...expiringList, ...expiredList],
+        missingEmailList,
+        alreadySentList
+      };
+    },
+
+    /**
      * Send single email reminder with deduplication & audit logging
      */
     async sendEmail(member, reminderType = 'FEE_DUE', targetDate = null, message = '') {
@@ -146,12 +200,13 @@
       };
 
       const template = templateMap[reminderType] || 'CUSTOM';
+      const isExpiryType = template === 'MEMBERSHIP_EXPIRY' || template === 'MEMBERSHIP_EXPIRED';
       const templateData = {
         name: member.name,
         memberId: member.id,
         membership: member.membership || 'Gym Membership',
         amount: Number(member.pendingAmount) > 0 ? member.pendingAmount : (member.feeAmount || '1,500'),
-        date: member.feeDueDate || d,
+        date: isExpiryType ? (member.expiryDate || d) : (member.feeDueDate || d),
         expiryDate: member.expiryDate || 'N/A',
         joinDate: member.joinDate || 'Today',
         customMessage: message || undefined
@@ -277,8 +332,11 @@
           email,
           membership: m.membership || 'Gym Membership',
           amount: Number(m.pendingAmount) > 0 ? Number(m.pendingAmount) : (Number(m.feeAmount) || '1,500'),
-          date: m.feeDueDate || scheduledDate,
-          expiryDate: m.expiryDate || 'N/A'
+          dueDate: m.feeDueDate || scheduledDate,
+          date: (type === 'MEMBERSHIP_EXPIRY' || type === 'MEMBERSHIP_EXPIRED')
+            ? (m.expiryDate || scheduledDate)
+            : (m.feeDueDate || scheduledDate),
+          expiryDate: m.expiryDate || ''
         });
       });
 

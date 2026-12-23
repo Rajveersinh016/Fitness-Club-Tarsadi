@@ -6,12 +6,50 @@
  */
 'use strict';
 
-let _google = null;
-function getGoogle() {
-  if (!_google) {
-    _google = require('googleapis').google;
+let _sheetsV4 = null;
+let _JWT = null;
+function getSheetsSDK() {
+  if (!_sheetsV4) {
+    // Load only sheets/v4 + google-auth-library instead of the full googleapis
+    // monolith (~70 MB, ~12s cold-start require) for fast serverless cold starts.
+    _sheetsV4 = require('googleapis/build/src/apis/sheets/v4').sheets_v4;
+    _JWT = require('google-auth-library').JWT;
   }
-  return _google;
+  return { Sheets: _sheetsV4.Sheets, JWT: _JWT };
+}
+
+function cloneValue(val) {
+  return typeof structuredClone === 'function'
+    ? structuredClone(val)
+    : JSON.parse(JSON.stringify(val));
+}
+
+function parseSheetRows(sheetName, rows) {
+  const headers = SHEET_HEADERS[sheetName] || [];
+  return rows.map((row, index) => {
+    const item = { _rowNumber: index + 2 };
+    headers.forEach((key, colIdx) => {
+      let val = row[colIdx] !== undefined ? row[colIdx] : '';
+      if (typeof val === 'string' && val.startsWith("'") && (val.startsWith("'+") || val.startsWith("'=") || /^\'\d{4}-\d{2}-\d{2}/.test(val))) {
+        val = val.slice(1);
+      }
+      if (['joinDate', 'expiryDate', 'feeDueDate', 'date'].includes(key) && val !== '') {
+        const numVal = Number(val);
+        if (!isNaN(numVal) && numVal > 30000 && numVal < 60000) {
+          const dateObj = new Date((numVal - 25569) * 86400 * 1000);
+          val = dateObj.toISOString().split('T')[0];
+        }
+      }
+      if (typeof val === 'string' && ((val.startsWith('{') && val.endsWith('}')) || (val.startsWith('[') && val.endsWith(']')))) {
+        try { val = JSON.parse(val); } catch (_) {}
+      }
+      if (['amount', 'paidAmount', 'pendingAmount', 'feeAmount', 'price', 'age', 'durationMonths'].includes(key)) {
+        if (val !== '' && !isNaN(val)) val = Number(val);
+      }
+      item[key] = val;
+    });
+    return item;
+  }).filter(item => Boolean(item.id || item.key));
 }
 const path = require('path');
 const fs = require('fs');
@@ -83,7 +121,9 @@ class GoogleSheetsService {
     this.writeQueue = new WriteQueue(1); // Serialize writes to avoid conflicts
     this._cache = {};
     this._cacheExpiry = {};
-    const defaultTtl = process.env.VERCEL ? 2000 : 60000;
+    this._inflightGetAll = new Map();
+    this._inflightBatch = null;
+    const defaultTtl = process.env.VERCEL ? 15000 : 60000;
     this.CACHE_TTL_MS = process.env.SHEETS_CACHE_TTL_MS !== undefined
       ? parseInt(process.env.SHEETS_CACHE_TTL_MS, 10)
       : defaultTtl;
@@ -98,32 +138,31 @@ class GoogleSheetsService {
 
   async getClient() {
     if (this.sheets) return this.sheets;
-    const google = getGoogle();
-
     if (!this.isConfigured()) {
       throw new Error('Google Sheets database credentials are not configured in environment variables.');
     }
 
-    let authConfig = {
-      scopes: ['https://www.googleapis.com/auth/spreadsheets']
-    };
+    const { Sheets, JWT } = getSheetsSDK();
+    let email = (this.serviceAccountEmail || '').trim();
+    let key = '';
 
     if (this.keyFilePath && fs.existsSync(this.keyFilePath)) {
-      authConfig.keyFile = path.resolve(this.keyFilePath);
+      const account = JSON.parse(fs.readFileSync(path.resolve(this.keyFilePath), 'utf8'));
+      email = account.client_email || email;
+      key = account.private_key || '';
     } else {
-      let formattedKey = (this.privateKey || '').trim().replace(/^["']|["']$/g, '');
-      if (formattedKey.includes('\\n')) {
-        formattedKey = formattedKey.replace(/\\n/g, '\n');
+      key = (this.privateKey || '').trim().replace(/^["']|["']$/g, '');
+      if (key.includes('\\n')) {
+        key = key.replace(/\\n/g, '\n');
       }
-      authConfig.credentials = {
-        client_email: (this.serviceAccountEmail || '').trim(),
-        private_key: formattedKey
-      };
     }
 
-    this.auth = new google.auth.GoogleAuth(authConfig);
-    const authClient = await this.auth.getClient();
-    this.sheets = google.sheets({ version: 'v4', auth: authClient });
+    this.auth = new JWT({
+      email,
+      key,
+      scopes: ['https://www.googleapis.com/auth/spreadsheets']
+    });
+    this.sheets = new Sheets({ auth: this.auth });
     return this.sheets;
   }
 
@@ -258,50 +297,41 @@ class GoogleSheetsService {
     const now = Date.now();
     const fresh = Boolean(options && options.fresh);
     if (!fresh && this._cache[sheetName] && this._cacheExpiry[sheetName] > now) {
-      return JSON.parse(JSON.stringify(this._cache[sheetName]));
+      return cloneValue(this._cache[sheetName]);
     }
 
-    const sheets = await this.getClient();
-    const headers = SHEET_HEADERS[sheetName];
-    if (!headers) throw new Error(`Unknown worksheet: ${sheetName}`);
+    if (!fresh && this._inflightGetAll.has(sheetName)) {
+      const shared = await this._inflightGetAll.get(sheetName);
+      return cloneValue(shared);
+    }
 
-    const res = await this.withRetry(() => sheets.spreadsheets.values.get({
-      spreadsheetId: this.spreadsheetId,
-      range: `${sheetName}!A2:Z`
-    }));
+    const fetchPromise = (async () => {
+      const sheets = await this.getClient();
+      const headers = SHEET_HEADERS[sheetName];
+      if (!headers) throw new Error(`Unknown worksheet: ${sheetName}`);
 
-    const rows = res.data.values || [];
-    const items = rows.map((row, index) => {
-      const item = { _rowNumber: index + 2 };
-      headers.forEach((key, colIdx) => {
-        let val = row[colIdx] !== undefined ? row[colIdx] : '';
-        if (typeof val === 'string' && val.startsWith("'") && (val.startsWith("'+") || val.startsWith("'=") || /^\'\d{4}-\d{2}-\d{2}/.test(val))) {
-          val = val.slice(1);
-        }
-        // Convert Excel/Google Sheets serial date numbers to YYYY-MM-DD
-        if (['joinDate', 'expiryDate', 'feeDueDate', 'date'].includes(key) && val !== '') {
-          const numVal = Number(val);
-          if (!isNaN(numVal) && numVal > 30000 && numVal < 60000) {
-            const dateObj = new Date((numVal - 25569) * 86400 * 1000);
-            val = dateObj.toISOString().split('T')[0];
-          }
-        }
-        // Try parsing JSON if serialized array or object
-        if (typeof val === 'string' && ((val.startsWith('{') && val.endsWith('}')) || (val.startsWith('[') && val.endsWith(']')))) {
-          try { val = JSON.parse(val); } catch (_) {}
-        }
-        // Parse numbers for numeric fields
-        if (['amount', 'paidAmount', 'pendingAmount', 'feeAmount', 'price', 'age', 'durationMonths'].includes(key)) {
-          if (val !== '' && !isNaN(val)) val = Number(val);
-        }
-        item[key] = val;
-      });
-      return item;
-    }).filter(item => Boolean(item.id || item.key));
+      const res = await this.withRetry(() => sheets.spreadsheets.values.get({
+        spreadsheetId: this.spreadsheetId,
+        range: `${sheetName}!A2:Z`
+      }));
 
-    this._cache[sheetName] = items;
-    this._cacheExpiry[sheetName] = now + this.CACHE_TTL_MS;
-    return JSON.parse(JSON.stringify(items));
+      const items = parseSheetRows(sheetName, res.data.values || []);
+      this._cache[sheetName] = items;
+      this._cacheExpiry[sheetName] = Date.now() + this.CACHE_TTL_MS;
+      return items;
+    })();
+
+    if (!fresh) {
+      this._inflightGetAll.set(sheetName, fetchPromise);
+    }
+    try {
+      const items = await fetchPromise;
+      return cloneValue(items);
+    } finally {
+      if (!fresh) {
+        this._inflightGetAll.delete(sheetName);
+      }
+    }
   }
 
   /**
@@ -314,57 +344,54 @@ class GoogleSheetsService {
     if (uncached.length === 0) {
       const res = {};
       for (const name of sheetNames) {
-        res[name] = JSON.parse(JSON.stringify(this._cache[name] || []));
+        res[name] = cloneValue(this._cache[name] || []);
       }
       return res;
     }
 
-    const sheets = await this.getClient();
-    const ranges = uncached.map(name => `${name}!A2:Z`);
+    if (this._inflightBatch) {
+      await this._inflightBatch;
+      const stillUncached = sheetNames.filter(name => !this._cache[name] || this._cacheExpiry[name] <= Date.now());
+      if (stillUncached.length === 0) {
+        const res = {};
+        for (const name of sheetNames) {
+          res[name] = cloneValue(this._cache[name] || []);
+        }
+        return res;
+      }
+    }
 
-    const res = await this.withRetry(() => sheets.spreadsheets.values.batchGet({
-      spreadsheetId: this.spreadsheetId,
-      ranges
-    }));
+    const batchPromise = (async () => {
+      const sheets = await this.getClient();
+      const ranges = uncached.map(name => `${name}!A2:Z`);
 
-    const valueRanges = res.data.valueRanges || [];
-    uncached.forEach((name, i) => {
-      const vr = valueRanges[i];
-      const rows = (vr && vr.values) || [];
-      const headers = SHEET_HEADERS[name] || [];
+      const res = await this.withRetry(() => sheets.spreadsheets.values.batchGet({
+        spreadsheetId: this.spreadsheetId,
+        ranges
+      }));
 
-      const items = rows.map((row, index) => {
-        const item = { _rowNumber: index + 2 };
-        headers.forEach((key, colIdx) => {
-          let val = row[colIdx] !== undefined ? row[colIdx] : '';
-          if (typeof val === 'string' && val.startsWith("'") && (val.startsWith("'+") || val.startsWith("'=") || /^\'\d{4}-\d{2}-\d{2}/.test(val))) {
-            val = val.slice(1);
-          }
-          if (['joinDate', 'expiryDate', 'feeDueDate', 'date'].includes(key) && val !== '') {
-            const numVal = Number(val);
-            if (!isNaN(numVal) && numVal > 30000 && numVal < 60000) {
-              const dateObj = new Date((numVal - 25569) * 86400 * 1000);
-              val = dateObj.toISOString().split('T')[0];
-            }
-          }
-          if (typeof val === 'string' && ((val.startsWith('{') && val.endsWith('}')) || (val.startsWith('[') && val.endsWith(']')))) {
-            try { val = JSON.parse(val); } catch (_) {}
-          }
-          if (['amount', 'paidAmount', 'pendingAmount', 'feeAmount', 'price', 'age', 'durationMonths'].includes(key)) {
-            if (val !== '' && !isNaN(val)) val = Number(val);
-          }
-          item[key] = val;
-        });
-        return item;
-      }).filter(item => Boolean(item.id || item.key));
+      const valueRanges = res.data.valueRanges || [];
+      const fetchedAt = Date.now();
+      uncached.forEach((name, i) => {
+        const vr = valueRanges[i];
+        const items = parseSheetRows(name, (vr && vr.values) || []);
+        this._cache[name] = items;
+        this._cacheExpiry[name] = fetchedAt + this.CACHE_TTL_MS;
+      });
+    })();
 
-      this._cache[name] = items;
-      this._cacheExpiry[name] = now + this.CACHE_TTL_MS;
-    });
+    this._inflightBatch = batchPromise;
+    try {
+      await batchPromise;
+    } finally {
+      if (this._inflightBatch === batchPromise) {
+        this._inflightBatch = null;
+      }
+    }
 
     const result = {};
     for (const name of sheetNames) {
-      result[name] = JSON.parse(JSON.stringify(this._cache[name] || []));
+      result[name] = cloneValue(this._cache[name] || []);
     }
     return result;
   }

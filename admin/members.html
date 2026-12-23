@@ -122,8 +122,9 @@
           <select id="status-filter" class="table-filter" aria-label="Filter by status">
             <option value="all">All Status</option>
             <option value="active">Active</option>
+            <option value="expiring7">Expiring (7 Days)</option>
+            <option value="expiring">Expiring (30 Days)</option>
             <option value="expired">Expired</option>
-                        <option value="expiring">Expiring Soon</option>
             <option value="pending">Pending Fee</option>
             <option value="overdue">Overdue Fee</option>
           </select>
@@ -148,8 +149,8 @@
               <th class="sortable" data-sort="name">Name</th>
               <th>Phone</th>
               <th>Membership</th>
-              <th class="sortable" data-sort="joinDate">Joined</th>
-              <th class="sortable" data-sort="expiryDate">Expiry</th>
+              <th class="sortable" data-sort="joinDate">Join Date</th>
+              <th class="sortable" data-sort="expiryDate">End Date</th>
               <th>Fee Status</th>
               <th>Status</th>
               <th>Actions</th>
@@ -205,6 +206,17 @@
             <div id="add-plan-price-hint" style="margin-top:6px; font-size:var(--font-xs); color:var(--accent); font-weight:700;"></div>
           </div>
         </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="add-join-date">Join Date <span class="required">*</span></label>
+            <input type="date" id="add-join-date" class="form-input" required aria-required="true">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="add-expiry-date">Membership End Date <span class="required">*</span></label>
+            <input type="date" id="add-expiry-date" class="form-input" required aria-required="true">
+            <div id="add-expiry-hint" style="margin-top:6px; font-size:var(--font-xs); color:var(--text-muted);">Auto-calculated from Join Date + Plan (editable)</div>
+          </div>
+        </div>
         <div class="card" style="background: var(--warning-subtle); border-color: rgba(245,158,11,0.3); padding: var(--space-4); font-size: var(--font-xs); color: var(--text-secondary);">
           💾 <strong>Database Mode:</strong> Member will be saved directly to the backend database.
         </div>
@@ -257,11 +269,24 @@
         </div>
         <div class="form-row">
           <div class="form-group">
+            <label class="form-label" for="edit-join-date">Join Date</label>
+            <input type="date" id="edit-join-date" class="form-input">
+          </div>
+          <div class="form-group">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <label class="form-label" for="edit-expiry-date" style="margin-bottom:0;">Membership End Date</label>
+              <button type="button" id="edit-recalc-expiry-btn" style="background:none; border:none; color:var(--accent); font-size:11px; font-weight:700; cursor:pointer; padding:2px 4px;">↻ Recalculate</button>
+            </div>
+            <input type="date" id="edit-expiry-date" class="form-input" style="margin-top:6px;">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
             <label class="form-label" for="edit-status">Status</label>
             <select id="edit-status" class="form-select">
               <option value="Active">Active</option>
               <option value="Expired">Expired</option>
-              <option value="Inactive">Inactive</option>
+              <option value="Irregular">Irregular</option>
             </select>
           </div>
           <div class="form-group">
@@ -288,12 +313,22 @@
       <button class="modal-close" data-modal-close aria-label="Close">✕</button>
     </div>
     <div class="modal-body">
+      <input type="hidden" id="email-member-id">
       <div style="display:flex; align-items:center; gap:var(--space-3); margin-bottom:var(--space-4);">
         <div class="user-avatar" id="email-member-avatar">—</div>
         <div>
           <div style="font-weight:700; color:var(--text-dark);" id="email-member-name">—</div>
           <div style="font-size:var(--font-xs); color:var(--text-muted);" id="email-member-address">—</div>
         </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="email-reminder-type">Reminder Type</label>
+        <select id="email-reminder-type" class="form-select">
+          <option value="MEMBERSHIP_EXPIRY">Membership End-Date Reminder (Expiring Soon)</option>
+          <option value="MEMBERSHIP_EXPIRED">Membership Expired Renewal Notice</option>
+          <option value="FEE_DUE">Fee Due Reminder</option>
+          <option value="CUSTOM">Custom Message</option>
+        </select>
       </div>
       <div class="form-group">
         <label class="form-label" for="email-subject">Subject</label>

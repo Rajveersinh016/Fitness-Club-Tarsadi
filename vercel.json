@@ -3,6 +3,7 @@
   "version": 2,
   "buildCommand": "node scripts/build-static.js",
   "outputDirectory": "dist",
+  "regions": ["bom1"],
   "functions": {
     "api/index.js": {
       "includeFiles": "{admin/**,404.html}"

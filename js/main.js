@@ -666,3 +666,20 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 });
+
+// End any active admin session whenever the user returns to a public page so
+// re-entering /admin/* (via link or URL change) always requires ID & password.
+(function() {
+  if (typeof window === 'undefined' || !window.location) return;
+  if (window.location.pathname.includes('/admin/')) return;
+  const hasClientFlag = Boolean(
+    (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('gym_admin_user')) ||
+    (typeof document !== 'undefined' && document.cookie && document.cookie.includes('gym_logged_in='))
+  );
+  if (!hasClientFlag) return;
+  try { sessionStorage.removeItem('gym_admin_user'); } catch (_) {}
+  try { document.cookie = 'gym_logged_in=; Max-Age=0; path=/'; } catch (_) {}
+  if (typeof fetch === 'function') {
+    fetch('/api/auth/logout', { method: 'POST', credentials: 'include', keepalive: true }).catch(() => {});
+  }
+})();

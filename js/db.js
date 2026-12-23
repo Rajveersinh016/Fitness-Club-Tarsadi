@@ -380,4 +380,12 @@
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = GymDB;
   }
+
+  // Pre-start /api/sync/all immediately on authenticated admin pages so data
+  // downloads in parallel with HTML parsing and /api/auth/me.
+  if (typeof window !== 'undefined' && window.location &&
+      window.location.pathname.includes('/admin/') &&
+      !window.location.pathname.endsWith('login.html')) {
+    GymDB.init();
+  }
 })(typeof window !== 'undefined' ? window : global);

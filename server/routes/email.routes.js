@@ -16,6 +16,7 @@ const { renderTemplate, TEMPLATES } = require('../services/email/email-templates
 const { getDatabaseService } = require('../services/database');
 const { WORKSHEETS } = require('../config/constants');
 const { requireAuth } = require('../middleware/auth.middleware');
+const finance = require('../services/finance.service');
 
 // Outbound email is expensive and abusable: cap per-instance send volume.
 const emailLimiter = rateLimit({
@@ -233,7 +234,7 @@ router.post('/send', requireAuth, emailLimiter, async (req, res) => {
         memberId,
         reminderType,
         channel: 'email',
-        targetDate: (data && data.date) || new Date().toISOString().split('T')[0],
+        targetDate: finance.todayIST(),
         campaignId: 'SINGLE_SEND',
         status: 'SENT',
         sentAt: new Date().toISOString()
@@ -282,8 +283,9 @@ router.post('/bulk', requireAuth, emailLimiter, async (req, res) => {
     });
   }
 
-  const effectiveCampaignId = campaignId || `CAMP_${type}_${new Date().toISOString().split('T')[0]}_${Date.now().toString(36).toUpperCase()}`;
-  const effectiveScheduledDate = scheduledDate || new Date().toISOString().split('T')[0];
+  const todayStr = finance.todayIST();
+  const effectiveCampaignId = campaignId || `CAMP_${type}_${todayStr}_${Date.now().toString(36).toUpperCase()}`;
+  const effectiveScheduledDate = scheduledDate || todayStr;
 
   const db = getDatabaseService();
   const existingReminders = await db.getAll(WORKSHEETS.REMINDERS);
@@ -313,10 +315,13 @@ router.post('/bulk', requireAuth, emailLimiter, async (req, res) => {
       html = `<div style="font-family:sans-serif; background:#0E100F; color:#FFFFFF; padding:24px;">${sanitizeEmailHtml(customMessage) || ''}</div>`;
       text = customMessage || '';
     } else {
+      const isExpiryType = type === 'MEMBERSHIP_EXPIRY' || type === 'MEMBERSHIP_EXPIRED';
       const tmpl = renderTemplate(type, {
         name: r.name,
         amount: r.amount ? `₹${Number(r.amount).toLocaleString('en-IN')}` : undefined,
-        date: r.dueDate || r.date || effectiveScheduledDate,
+        date: isExpiryType
+          ? (r.expiryDate || r.date || effectiveScheduledDate)
+          : (r.dueDate || r.date || effectiveScheduledDate),
         membership: r.membership || 'Gym Membership'
       });
       subject = subject || tmpl.subject;

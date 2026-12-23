@@ -71,6 +71,28 @@ function getCookieOptions(req) {
   };
 }
 
+function getIndicatorCookieOptions(req) {
+  const base = getCookieOptions(req);
+  return { ...base, httpOnly: false };
+}
+
+function setAuthCookies(req, res, token) {
+  res.cookie('gym_session', token, getCookieOptions(req));
+  // Non-sensitive indicator flag used by static public pages to know an admin
+  // session is active so returning to the public site logs out cleanly.
+  res.cookie('gym_logged_in', '1', getIndicatorCookieOptions(req));
+}
+
+function clearAuthCookies(req, res) {
+  const sessionOpts = getCookieOptions(req);
+  delete sessionOpts.maxAge;
+  res.clearCookie('gym_session', sessionOpts);
+
+  const indicatorOpts = getIndicatorCookieOptions(req);
+  delete indicatorOpts.maxAge;
+  res.clearCookie('gym_logged_in', indicatorOpts);
+}
+
 function createSession(user) {
   const jti = crypto.randomBytes(16).toString('hex');
   const payload = {
@@ -254,7 +276,7 @@ async function authenticate(req, res, next) {
           // version check for every refreshed token.
           sessionVersion: session.sessionVersion
         });
-        res.cookie('gym_session', refreshed, getCookieOptions(req));
+        setAuthCookies(req, res, refreshed);
       }
       return next();
     }
@@ -314,6 +336,9 @@ module.exports = {
   revokeUserSessions,
   clearUserStateCache,
   getCookieOptions,
+  getIndicatorCookieOptions,
+  setAuthCookies,
+  clearAuthCookies,
   authenticate,
   requireAuth,
   requireRole,

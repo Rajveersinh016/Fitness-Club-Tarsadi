@@ -19,7 +19,7 @@ const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
 const rateLimit = require('express-rate-limit');
 
-const { authenticate, requireAuth, getSession } = require('./middleware/auth.middleware');
+const { authenticate, requireAuth, destroySession, clearAuthCookies } = require('./middleware/auth.middleware');
 const { getDatabaseService } = require('./services/database');
 const { WORKSHEETS } = require('./config/constants');
 const finance = require('./services/finance.service');
@@ -215,7 +215,7 @@ app.use('/api', (req, res, next) => {
 // Specific Rate Limiter on High-Cost Sync Bridge
 const syncLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 60,
+  max: 120,
   message: {
     success: false,
     error: 'Too many sync requests. Please try again shortly.',
@@ -350,19 +350,20 @@ app.use('/admin', (req, res, next) => {
 });
 
 app.get('/admin', (req, res) => {
-  // req.user is populated by the authenticate middleware, which has already
-  // applied the durable account-state check for /admin/ requests.
-  if (req.user) {
-    return res.redirect('/admin/dashboard.html');
-  }
+  // Always route /admin and /admin/ through the login gateway so returning
+  // to the portal requires explicit credentials.
   return res.redirect('/admin/login.html');
 });
 
 app.use('/admin', (req, res, next) => {
   const normalizedPath = req.path.toLowerCase();
 
+  if (normalizedPath === '/login') {
+    return res.redirect('/admin/login.html');
+  }
+
   // Allow login.html
-  if (normalizedPath === '/login.html' || normalizedPath === '/login') {
+  if (normalizedPath === '/login.html') {
     return next();
   }
 
@@ -387,8 +388,8 @@ app.use('/admin', (req, res, next) => {
 // so the authenticated guard above is the only route to these pages.
 // Only allow-listed page names are resolvable — no path traversal is possible.
 // ─────────────────────────────────────────────────────────────
-app.get(/^\/admin\/([a-z0-9-]+)\.html$/, (req, res, next) => {
-  const page = `${req.params[0]}.html`;
+app.get(/^\/admin\/([a-z0-9-]+)\.html$/i, (req, res, next) => {
+  const page = `${req.params[0].toLowerCase()}.html`;
   if (!ADMIN_PAGES.has(page)) return next();
 
   res.set({
@@ -397,6 +398,12 @@ app.get(/^\/admin\/([a-z0-9-]+)\.html$/, (req, res, next) => {
   });
 
   if (page === 'login.html') {
+    // Landing on the login page ends any existing session so returning from
+    // the public site or via URL change always requires a fresh sign-in.
+    if (req.sessionToken) destroySession(req.sessionToken);
+    if (req.cookies?.gym_session || req.cookies?.gym_logged_in) {
+      clearAuthCookies(req, res);
+    }
     return res.sendFile(path.join(ADMIN_DIR, page));
   }
 
@@ -412,6 +419,25 @@ app.get(/^\/admin\/([a-z0-9-]+)\.html$/, (req, res, next) => {
       res.status(503).send('Admin portal is temporarily unavailable. Please contact the administrator.');
     }
   });
+});
+
+// Never fall through to express.static for any /admin path (blocks unknown
+// filenames, trailing slashes, or case-variation attempts).
+app.use('/admin', (req, res) => {
+  return res.redirect('/admin/login.html');
+});
+
+// Visiting any public HTML page directly (when served by Express locally) also
+// ends the admin session so switching back to /admin/* requires re-login.
+app.use((req, res, next) => {
+  if ((req.method === 'GET' || req.method === 'HEAD') &&
+      (req.path === '/' || /^\/(?:index|about|facilities|gallery|membership|contact)\.html$/i.test(req.path))) {
+    if (req.sessionToken) destroySession(req.sessionToken);
+    if (req.cookies?.gym_session || req.cookies?.gym_logged_in) {
+      clearAuthCookies(req, res);
+    }
+  }
+  next();
 });
 
 // Serve frontend static files (registered AFTER the admin page route so that

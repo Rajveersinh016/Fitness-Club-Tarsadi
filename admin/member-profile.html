@@ -147,6 +147,7 @@
 <script src="../js/data.js"></script>
 <script src="../js/main.js"></script>
 <script src="../js/admin.js"></script>
+<script src="../js/email-client.js"></script>
 <script>
 window.GymDB.ready.then(() => {
   const params   = new URLSearchParams(window.location.search);
@@ -181,7 +182,7 @@ window.GymDB.ready.then(() => {
       <div class="profile-avatar-lg" aria-hidden="true">${escapeHtml(getInitials(member.name))}</div>
       <div style="flex:1; min-width:0;">
         <div class="profile-meta-name">${escapeHtml(member.name)}</div>
-        <div class="profile-meta-id">${escapeHtml(member.id)} · Joined ${formatDate(member.joinDate)}</div>
+        <div class="profile-meta-id">${escapeHtml(member.id)} · Joined ${formatDate(member.joinDate)} · Ends ${formatDate(member.expiryDate)}</div>
         <div class="profile-tags">
           <span class="badge badge-${statCls}">${escapeHtml(member.status)}</span>
           <span class="badge badge-${feeCls}">${escapeHtml(member.feeStatus)}</span>
@@ -320,24 +321,51 @@ window.GymDB.ready.then(() => {
     const m = members.find(x => x.id === mId);
     if (!m) return;
     const p = getPayments().find(x => x.memberId === mId && (x.status === 'Pending' || x.status === 'Overdue'));
-    const msg = `Dear ${m.name},\n\nThis is a reminder that your gym membership fee of ${p ? formatCurrency(p.amount) : 'due amount'} is currently ${p?.status || 'Pending'}.\n\nDue Date: ${p ? formatDate(p.dueDate) : 'please check with front desk'}\nPlan: ${m.membership}\n\nKindly make your payment at your earliest convenience.\n\nThank you,\nFitness Club Tarsadi`;
+    const expDays = getDaysUntilExpiry(m.expiryDate);
+    const joinedStr = formatDate(m.joinDate);
+    const endStr = formatDate(m.expiryDate);
+
+    let rType = 'FEE_DUE';
+    let subj = 'Fee Reminder — Fitness Club Tarsadi';
+    let msg = `Dear ${m.name},\n\nThis is a reminder that your gym membership fee of ${p ? formatCurrency(p.amount) : formatCurrency(m.pendingAmount || m.feeAmount)} is currently ${m.feeStatus || 'Pending'}.\n\nPlan: ${m.membership}\nJoin Date: ${joinedStr}\nEnd Date: ${endStr}\nDue Date: ${p ? formatDate(p.dueDate) : formatDate(m.feeDueDate)}\n\nKindly make your payment at your earliest convenience.\n\nThank you,\nFitness Club Tarsadi`;
+
+    if (expDays !== null && expDays < 0) {
+      rType = 'MEMBERSHIP_EXPIRED';
+      subj = `Membership Expired (${endStr}) — Renew at Fitness Club Tarsadi`;
+      msg = `Dear ${m.name},\n\nYour ${m.membership} (Joined: ${joinedStr}) expired on ${endStr}.\n\nPlease visit the gym desk to renew your membership and continue training.\n\nThank you,\nFitness Club Tarsadi`;
+    } else if (expDays !== null && (expDays <= 7 || (Number(m.pendingAmount) <= 0 && m.feeStatus === 'Paid'))) {
+      rType = 'MEMBERSHIP_EXPIRY';
+      subj = `Membership Ending Soon (${endStr}) — Fitness Club Tarsadi`;
+      msg = `Dear ${m.name},\n\nYour ${m.membership} (Joined: ${joinedStr}) ends on ${endStr}${expDays === 0 ? ' (today)' : (expDays > 0 ? ` (in ${expDays} day(s))` : '')}.\n\nRenew at the front desk before your end date to continue without interruption.\n\nThank you,\nFitness Club Tarsadi`;
+    }
+
     const avatarEl = document.getElementById('email-member-avatar');
     const nameEl   = document.getElementById('email-member-name');
     const addrEl   = document.getElementById('email-member-address');
+    const subjEl   = document.getElementById('email-subject');
     const bodyEl   = document.getElementById('email-body');
     if (avatarEl) avatarEl.textContent = (m.name || '?').split(' ').map(w => w[0]).join('').substring(0, 2).toUpperCase();
     if (nameEl)   nameEl.textContent   = m.name;
     if (addrEl)   addrEl.textContent   = m.email || 'No email on file';
+    if (subjEl)   subjEl.value = subj;
     if (bodyEl)   bodyEl.value = msg;
     document.getElementById('email-send-btn')?.addEventListener('click', function handler() {
       const email   = m.email || '';
-      const subject = document.getElementById('email-subject')?.value || 'Fee Reminder';
+      const subject = document.getElementById('email-subject')?.value || subj;
       const body    = document.getElementById('email-body')?.value || '';
       if (!email) { showToast('No email address on file for this member.', 'warning', 'No Email'); return; }
       this.removeEventListener('click', handler);
       if (!window.EmailClient) { showToast('Email client not loaded.', 'danger', 'Error'); return; }
       this.disabled = true; this.textContent = '⏳ Sending…';
-      window.EmailClient.send({ to: email, subject, text: body, html: '<p>'+body.replace(/\n/g,'<br>')+'</p>', reminderType: 'FEE_DUE' }).then(function(result) {
+      window.EmailClient.send({
+        to: email,
+        subject,
+        text: body,
+        html: '<p>' + escapeHtml(body).replace(/\n/g, '<br>') + '</p>',
+        memberId: m.id,
+        reminderType: rType,
+        data: { date: (rType === 'MEMBERSHIP_EXPIRY' || rType === 'MEMBERSHIP_EXPIRED') ? m.expiryDate : m.feeDueDate }
+      }).then(function(result) {
         if (result && result.success) { closeModal('email-remind-modal'); showToast('Reminder sent to '+email, 'success', 'Email Sent'); }
         else { showToast((result && result.errorMessage) || 'Email failed.', 'danger', 'Email Failed'); }
       }).catch(function(err) { showToast('Network error: '+err.message, 'danger', 'Error'); });

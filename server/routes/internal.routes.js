@@ -124,13 +124,21 @@ function templateData(candidate) {
   };
 }
 
+function extractCronToken(req) {
+  const headerToken = req.get('x-cron-token');
+  if (headerToken) return headerToken;
+  const auth = req.get('authorization') || '';
+  if (auth.startsWith('Bearer ')) return auth.slice(7).trim();
+  return '';
+}
+
 /**
- * POST /api/internal/reminders/run
- * Header: x-cron-token: <REMINDER_CRON_TOKEN>
+ * GET / POST /api/internal/reminders/run
+ * Header: x-cron-token: <REMINDER_CRON_TOKEN> OR Authorization: Bearer <REMINDER_CRON_TOKEN>
  */
-router.post('/reminders/run', async (req, res) => {
+async function handleReminderRun(req, res) {
   // Indistinguishable from any unknown path until an owner enables automation.
-  if (!automationEnabled() || !tokenMatches(req.get('x-cron-token'))) {
+  if (!automationEnabled() || !tokenMatches(extractCronToken(req))) {
     return res.status(404).json({ success: false, error: 'Not found.' });
   }
 
@@ -188,7 +196,10 @@ router.post('/reminders/run', async (req, res) => {
     console.error('[Reminder Automation Error]:', err);
     return res.status(500).json({ success: false, error: 'Reminder run failed.', code: 'SERVER_ERROR' });
   }
-});
+}
+
+router.post('/reminders/run', handleReminderRun);
+router.get('/reminders/run', handleReminderRun);
 
 module.exports = router;
 module.exports.buildCandidates = buildCandidates;

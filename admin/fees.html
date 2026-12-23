@@ -132,6 +132,56 @@
         <div></div>
       </div>
     </div>
+
+    <!-- Membership End-Date & Renewal Tracker (Per-Member Join & End Date) -->
+    <div class="data-table-wrapper" style="margin-top: var(--space-6);" id="enddate-tracker-section">
+      <div class="data-table-header">
+        <div>
+          <div class="data-table-title">Membership End-Date &amp; Reminder Tracker</div>
+          <div style="font-size:var(--font-xs); color:var(--text-muted); margin-top:2px;">Track each member's Join Date and End Date individually (e.g. 1st vs 15th) and send targeted renewal reminders.</div>
+        </div>
+        <div class="data-table-actions">
+          <select id="expiry-filter" class="table-filter" aria-label="Filter by end date">
+            <option value="due">Expiring Soon + Expired</option>
+            <option value="today">Ending Today</option>
+            <option value="7">Expiring in 7 Days</option>
+            <option value="30">Expiring in 30 Days</option>
+            <option value="expired">Already Expired</option>
+            <option value="all">All Members (By End Date)</option>
+          </select>
+          <div class="table-search" role="search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            <input type="search" id="expiry-search" placeholder="Search member or date…" aria-label="Search end dates">
+          </div>
+          <button class="btn btn-primary btn-sm" id="send-enddate-remind-btn">✉️ Send End-Date Reminders</button>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th><input type="checkbox" id="expiry-select-all" aria-label="Select all expiring members"></th>
+              <th>Member</th>
+              <th>Plan</th>
+              <th>Join Date</th>
+              <th>End Date</th>
+              <th>Time Left</th>
+              <th>Fee Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="expiry-tbody">
+            <tr><td colspan="8"><div class="empty-state"><span class="empty-state-icon">⏳</span><h3>Loading…</h3></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-pagination">
+        <div class="pagination-info" id="expiry-info">Showing — members</div>
+        <div></div>
+      </div>
+    </div>
   </main>
 </div>
 
@@ -265,30 +315,198 @@ window.GymDB.ready.then(() => {
     document.querySelectorAll('.fee-check').forEach(c => c.checked = this.checked);
   });
 
+  // ── Per-Member End-Date Tracker & Reminder Dispatch ─────────
+  function getReminderThreshold() {
+    return Number((window.GymDB && GymDB.settings.get().reminderThresholdDays) || 7) || 7;
+  }
+
+  function getEndDateRecords(filter) {
+    const threshold = getReminderThreshold();
+    const q = (document.getElementById('expiry-search')?.value || '').toLowerCase().trim();
+    return getMembers()
+      .filter(m => m && m.expiryDate)
+      .map(m => ({ member: m, days: getDaysUntilExpiry(m.expiryDate) }))
+      .filter(({ days }) => days !== null)
+      .filter(({ days }) => {
+        if (filter === 'today') return days === 0;
+        if (filter === '7') return days >= 0 && days <= 7;
+        if (filter === '30') return days >= 0 && days <= 30;
+        if (filter === 'expired') return days < 0;
+        if (filter === 'due') return days <= threshold;
+        return true;
+      })
+      .filter(({ member }) => {
+        if (!q) return true;
+        return (member.name && member.name.toLowerCase().includes(q)) ||
+               (member.id && member.id.toLowerCase().includes(q)) ||
+               (member.joinDate && member.joinDate.includes(q)) ||
+               (member.expiryDate && member.expiryDate.includes(q));
+      })
+      .sort((a, b) => a.days - b.days);
+  }
+
+  function renderEndDateTracker() {
+    const tbody = document.getElementById('expiry-tbody');
+    const infoEl = document.getElementById('expiry-info');
+    if (!tbody) return;
+
+    const filter = document.getElementById('expiry-filter')?.value || 'due';
+    const records = getEndDateRecords(filter);
+    if (infoEl) infoEl.textContent = `Showing ${records.length} member(s) sorted by End Date`;
+
+    if (records.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8"><div class="empty-state"><span class="empty-state-icon">📅</span><h3>No Members In This End-Date Window</h3><p>Switch the filter to "All Members (By End Date)" to view everyone's Join &amp; End Date.</p></div></td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = records.map(({ member: m, days }) => {
+      let badgeCls = 'success';
+      let label = `${days}d left`;
+      if (days < 0) {
+        badgeCls = 'danger';
+        label = `Expired ${Math.abs(days)}d ago`;
+      } else if (days === 0) {
+        badgeCls = 'danger';
+        label = 'Ends Today';
+      } else if (days <= 7) {
+        badgeCls = 'warning';
+        label = `Ends in ${days}d`;
+      } else if (days <= 30) {
+        badgeCls = 'info';
+        label = `${days}d left`;
+      }
+      const feeCls = m.feeStatus === 'Paid' ? 'success' : (m.feeStatus === 'Overdue' ? 'danger' : 'warning');
+
+      return `
+        <tr>
+          <td><input type="checkbox" class="expiry-check" data-id="${escapeHtml(m.id)}" aria-label="Select ${escapeHtml(m.name)}"></td>
+          <td>
+            <div class="member-cell">
+              <div class="member-avatar" aria-hidden="true">${escapeHtml(getInitials(m.name))}</div>
+              <div>
+                <div class="member-name">${escapeHtml(m.name)}</div>
+                <div class="member-id">${escapeHtml(m.id)}${m.email ? ' · ' + escapeHtml(m.email) : ' · No email'}</div>
+              </div>
+            </div>
+          </td>
+          <td><span class="badge badge-neutral">${escapeHtml(m.membership || 'Plan')}</span></td>
+          <td>${formatDate(m.joinDate)}</td>
+          <td style="font-weight:700;">${formatDate(m.expiryDate)}</td>
+          <td><span class="badge badge-${badgeCls}">${label}</span></td>
+          <td><span class="badge badge-${feeCls}">${escapeHtml(m.feeStatus || 'Pending')}</span></td>
+          <td>
+            <div class="table-actions">
+              <button class="action-btn" onclick="sendSingleEndDateReminder(${jsArg(m.id)})" title="Send End-Date Reminder" aria-label="Send end-date reminder to ${escapeHtml(m.name)}">✉️</button>
+              <a href="member-profile.html?id=${encodeURIComponent(m.id)}" class="action-btn view" title="View Profile" aria-label="View ${escapeHtml(m.name)}">👁</a>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  async function dispatchEndDateReminders(membersList) {
+    const expiring = membersList.filter(m => {
+      const d = getDaysUntilExpiry(m.expiryDate);
+      return d !== null && d >= 0;
+    });
+    const expired = membersList.filter(m => {
+      const d = getDaysUntilExpiry(m.expiryDate);
+      return d !== null && d < 0;
+    });
+
+    let sent = 0, failed = 0, skipped = 0;
+    if (expiring.length > 0) {
+      const r1 = await window.ReminderEngine.sendBulkToSelected({ members: expiring, type: 'MEMBERSHIP_EXPIRY' });
+      const s1 = (r1 && r1.summary) || {};
+      sent += s1.sent || 0; failed += s1.failed || 0; skipped += s1.skipped || 0;
+    }
+    if (expired.length > 0) {
+      const r2 = await window.ReminderEngine.sendBulkToSelected({ members: expired, type: 'MEMBERSHIP_EXPIRED' });
+      const s2 = (r2 && r2.summary) || {};
+      sent += s2.sent || 0; failed += s2.failed || 0; skipped += s2.skipped || 0;
+    }
+    return { sent, failed, skipped };
+  }
+
+  window.sendSingleEndDateReminder = async function(memberId) {
+    const m = getMemberById(memberId);
+    if (!m) return;
+    if (!m.email) {
+      showToast(`${m.name} has no email address on file.`, 'warning', 'Missing Email');
+      return;
+    }
+    const days = getDaysUntilExpiry(m.expiryDate);
+    const type = (days !== null && days < 0) ? 'MEMBERSHIP_EXPIRED' : 'MEMBERSHIP_EXPIRY';
+    try {
+      const res = await window.ReminderEngine.sendEmail(m, type);
+      if (res && res.success) {
+        showToast(`End-date reminder sent to ${m.name} (${formatDate(m.expiryDate)}).`, 'success', 'Reminder Sent');
+      } else {
+        showToast((res && (res.errorMessage || res.message)) || 'Reminder skipped or failed.', res && res.status === 'SKIPPED' ? 'info' : 'danger', 'Reminder Status');
+      }
+    } catch (err) {
+      showToast('Error sending reminder: ' + err.message, 'danger', 'Error');
+    }
+  };
+
+  renderEndDateTracker();
+  document.getElementById('expiry-filter')?.addEventListener('change', renderEndDateTracker);
+  document.getElementById('expiry-search')?.addEventListener('input', renderEndDateTracker);
+  document.getElementById('expiry-select-all')?.addEventListener('change', function() {
+    document.querySelectorAll('.expiry-check').forEach(c => c.checked = this.checked);
+  });
+
+  document.getElementById('send-enddate-remind-btn')?.addEventListener('click', async function() {
+    const checked = Array.from(document.querySelectorAll('.expiry-check:checked'));
+    if (checked.length === 0) {
+      showToast('Select at least one member from the End-Date Tracker.', 'warning', 'No Selection');
+      return;
+    }
+    const mems = getMembers();
+    const selected = checked.map(cb => mems.find(m => m.id === cb.dataset.id)).filter(Boolean);
+    if (!confirm(`Send end-date reminders to ${selected.length} selected member(s)?`)) return;
+
+    const originalText = this.textContent;
+    this.disabled = true;
+    this.textContent = '⏳ Dispatching…';
+    try {
+      const s = await dispatchEndDateReminders(selected);
+      showToast(`End-date reminders: ${s.sent} sent, ${s.failed} failed, ${s.skipped} skipped.`, s.failed ? 'warning' : 'success', 'Reminders Complete');
+    } catch (err) {
+      showToast('Error during end-date reminders: ' + err.message, 'danger', 'Error');
+    } finally {
+      this.disabled = false;
+      this.textContent = originalText;
+    }
+  });
+
     // Expiry reminders — the previously unreachable MEMBERSHIP_EXPIRY path (audit FT-02/FT-03).
-    // Eligibility is derived from expiryDate at click time; no scheduler is involved.
+    // Eligibility is derived from each member's expiryDate at click time; no scheduler is involved.
     document.getElementById('expiry-remind-btn')?.addEventListener('click', async function() {
-      const threshold = Number((window.GymDB && GymDB.settings.get().reminderThresholdDays) || 7) || 7;
-      const expiring = getExpiringMembers(threshold).filter(m => m.email && m.status !== 'Expired');
-  
-      if (expiring.length === 0) {
-        showToast(`No memberships expire within ${threshold} day(s).`, 'info', 'Nothing To Send');
+      const threshold = getReminderThreshold();
+      const eligibility = window.ReminderEngine.calculateEligibleExpiryReminders(getMembers(), threshold, true);
+      const targets = eligibility.eligibleList;
+
+      if (targets.length === 0) {
+        const missingCount = eligibility.missingEmailList.length;
+        const alreadyCount = eligibility.alreadySentList.length;
+        const extra = (missingCount || alreadyCount)
+          ? ` (${alreadyCount} already reminded today, ${missingCount} missing email)`
+          : '';
+        showToast(`No eligible memberships expiring within ${threshold} day(s) or expired${extra}.`, 'info', 'Nothing To Send');
         return;
       }
-  
-      if (!confirm(`Send a membership expiry reminder to ${expiring.length} member(s) expiring within ${threshold} day(s)?`)) return;
-  
+
+      if (!confirm(`Send end-date reminders to ${targets.length} member(s) (${eligibility.expiringList.length} expiring within ${threshold}d, ${eligibility.expiredList.length} expired)?`)) return;
+
       const originalText = this.textContent;
       this.disabled = true;
       this.textContent = '⏳ Dispatching…';
-  
+
       try {
-        const result = await window.ReminderEngine.sendBulkToSelected({
-          members: expiring,
-          type: 'MEMBERSHIP_EXPIRY'
-        });
-        const s = (result && result.summary) || {};
-        showToast(`Expiry reminders: ${s.sent || 0} sent, ${s.failed || 0} failed, ${s.skipped || 0} skipped.`, (s.failed ? 'warning' : 'success'), 'Reminders');
+        const s = await dispatchEndDateReminders(targets);
+        showToast(`Expiry reminders: ${s.sent} sent, ${s.failed} failed, ${s.skipped} skipped.`, (s.failed ? 'warning' : 'success'), 'Reminders');
       } catch (err) {
         showToast('Error during expiry reminders: ' + err.message, 'danger', 'Error');
       } finally {

@@ -543,6 +543,21 @@ async function runWorkflows(browser, members) {
     await page.type('#add-phone', '9812345678');
     await page.type('#add-email', 'created.member@example.com');
     await page.select('#add-plan', 'PLN-000001').catch(() => {});
+    const autoEnd = await page.evaluate(() => {
+      const joinEl = document.getElementById('add-join-date');
+      const planEl = document.getElementById('add-plan');
+      const expEl = document.getElementById('add-expiry-date');
+      if (!joinEl || !expEl || !planEl) return null;
+      if (planEl.options.length > 1) {
+        planEl.selectedIndex = 1;
+        planEl.dispatchEvent(new Event('change'));
+      }
+      joinEl.value = '2026-10-15';
+      joinEl.dispatchEvent(new Event('change'));
+      return expEl.value;
+    });
+    record('workflow', 'add-member auto-calculates end date from join date',
+      autoEnd === '2026-11-15' ? 'PASS' : 'FAIL', `expiry=${autoEnd}`);
     const created = await page.evaluate(async () => {
       const res = await fetch('/api/members', {
         credentials: 'include',
@@ -568,6 +583,13 @@ async function runWorkflows(browser, members) {
   try {
     await go('/admin/fees.html');
     await new Promise(r => setTimeout(r, 800));
+    const endDateRows = await page.evaluate(() => {
+      const sel = document.getElementById('expiry-filter');
+      if (sel) { sel.value = 'all'; sel.dispatchEvent(new Event('change')); }
+      return document.querySelectorAll('#expiry-tbody tr').length;
+    });
+    record('workflow', 'end-date tracker renders member join and end dates',
+      endDateRows >= 10 ? 'PASS' : 'FAIL', `${endDateRows} rows`);
     const before = await page.evaluate(async () => {
       const res = await fetch('/api/payments', { credentials: 'include' });
       const body = await res.json();
@@ -715,6 +737,27 @@ async function runWorkflows(browser, members) {
     record('workflow', 'logout invalidates the session', 'FAIL', err.message);
   }
 
+  // 16. Returning to the public website logs out so direct admin URL access requires re-login
+  try {
+    await go('/admin/login.html');
+    const reLogin = await signIn(page);
+    await go('/admin/dashboard.html');
+    await go('/index.html');
+    await new Promise(r => setTimeout(r, 400));
+    await go('/admin/members.html');
+    await new Promise(r => setTimeout(r, 400));
+    const landedOnLogin = page.url().includes('/admin/login.html');
+    const apiAfterPublic = await page.evaluate(async () => {
+      const res = await fetch('/api/members', { credentials: 'include' });
+      return res.status;
+    });
+    record('workflow', 'visiting public site forces fresh login on admin URL change',
+      reLogin.status === 200 && landedOnLogin && apiAfterPublic === 401 ? 'PASS' : 'FAIL',
+      `url=${page.url().replace(BASE, '')}, api=${apiAfterPublic}`);
+  } catch (err) {
+    record('workflow', 'visiting public site forces fresh login on admin URL change', 'FAIL', err.message);
+  }
+
   if (dialogs.length) {
     record('workflow', 'browser dialogs handled without blocking', 'PASS', `${dialogs.length} dialog(s)`);
   }
@@ -752,7 +795,18 @@ async function main() {
   });
 
   try {
-    // Sign in once so admin pages are served by the authenticated function.
+    const publicAndLoginPages = PAGES.filter(p => p.public || p.anonymous);
+    const protectedAdminPages = PAGES.filter(p => p.admin && !p.anonymous);
+
+    // 1. Sweep all public pages + login.html anonymously before signing in.
+    for (const viewport of WIDTHS) {
+      console.log(`\n── ${viewport.width}x${viewport.height} (public + login) ──`);
+      for (const pageDef of publicAndLoginPages) {
+        await sweepPage(browser, pageDef, viewport);
+      }
+    }
+
+    // 2. Sign in once so authenticated admin pages are served by the session guard.
     const bootstrap = await browser.newPage();
     await bootstrap.setViewport({ width: 1440, height: 900 });
     await bootstrap.goto(`${BASE}/admin/login.html`, { waitUntil: 'domcontentloaded' });
@@ -760,12 +814,10 @@ async function main() {
     record('setup', 'verification administrator can sign in', login.status === 200 ? 'PASS' : 'FAIL', `HTTP ${login.status}`);
     await bootstrap.close();
 
-    // Reuse the cookie jar by seeding it into each page via one shared context:
-    // Puppeteer shares cookies across pages of the same browser, so the sweep
-    // inherits the session created above.
+    // 3. Sweep all authenticated admin pages across all viewports.
     for (const viewport of WIDTHS) {
-      console.log(`\n── ${viewport.width}x${viewport.height} ──`);
-      for (const pageDef of PAGES) {
+      console.log(`\n── ${viewport.width}x${viewport.height} (admin) ──`);
+      for (const pageDef of protectedAdminPages) {
         await sweepPage(browser, pageDef, viewport);
       }
     }
